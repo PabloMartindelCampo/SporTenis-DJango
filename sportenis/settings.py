@@ -1,25 +1,25 @@
 import os
 from pathlib import Path
 
-# Carpeta raíz del proyecto (donde está manage.py)
+# Project root folder (where manage.py lives)
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-# Seguridad: en producción se leen de variables de entorno; los valores por defecto son solo
-# para desarrollo
+# Security: in production these are read from environment variables; the defaults are only
+# meant for development
 SECRET_KEY = os.environ.get(
     "DJANGO_SECRET_KEY",
     "django-insecure-w9&s*us7hn8)1i)a#@$flge!&ucsam&=qsp_s!ekw*8+!)-cen",
 )
 
-DEBUG = os.environ.get("DJANGO_DEBUG", "True").lower() in ("1", "true", "si", "sí")
+DEBUG = os.environ.get("DJANGO_DEBUG", "True").lower() in ("1", "true", "yes")
 
-# Dominios separados por coma, ej. "midominio.com,www.midominio.com"
+# Comma-separated domains, e.g. "mydomain.com,www.mydomain.com"
 ALLOWED_HOSTS = [h.strip() for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "").split(",")
                  if h.strip()]
 
 
-# Apps: las de Django, DRF con tokens, django-filter y la app del catálogo
+# Apps: Django's own, DRF with tokens, django-filter and the catalog app
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
@@ -33,7 +33,7 @@ INSTALLED_APPS = [
     "quickstart",
 ]
 
-# Middleware por defecto de Django (sesiones, CSRF, autenticación, etc.)
+# Default Django middleware (sessions, CSRF, authentication, etc.)
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -44,10 +44,10 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
-# Archivo principal de rutas
-ROOT_URLCONF = "tienda_tenis.urls"
+# Main URL configuration
+ROOT_URLCONF = "sportenis.urls"
 
-# Plantillas: las usan el panel de administración y la API navegable de DRF
+# Templates: used by the admin site and DRF's browsable API
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
@@ -63,10 +63,10 @@ TEMPLATES = [
     },
 ]
 
-WSGI_APPLICATION = "tienda_tenis.wsgi.application"
+WSGI_APPLICATION = "sportenis.wsgi.application"
 
 
-# Base de datos SQLite (archivo db.sqlite3 en la raíz)
+# SQLite database (db.sqlite3 file in the project root)
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
@@ -75,8 +75,8 @@ DATABASES = {
 }
 
 
-# Validación de contraseñas (la usa el registro): mínimo 8 caracteres, que no se parezca al
-# usuario, que no sea común y que no sea solo números
+# Password validation (used on registration): at least 8 characters, not similar to the
+# username, not a common password and not only numbers
 AUTH_PASSWORD_VALIDATORS = [
     {
         "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
@@ -94,8 +94,8 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 
-# Idioma y zona horaria: mensajes en español de México y fechas en hora del centro
-LANGUAGE_CODE = "es-mx"
+# Language and time zone: English messages, dates in Mexico City time
+LANGUAGE_CODE = "en-us"
 
 TIME_ZONE = "America/Mexico_City"
 
@@ -104,43 +104,43 @@ USE_I18N = True
 USE_TZ = True
 
 
-# Archivos estáticos (CSS/JS del admin y de la API navegable)
+# Static files (CSS/JS for the admin and the browsable API)
 STATIC_URL = "static/"
 
-# Archivos subidos por los usuarios (imágenes de tenis y logos de marcas)
+# Files uploaded by users (sneaker images and brand logos)
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
-# Peso máximo de las imágenes, en MB (lo usa validar_imagen en serializers.py)
-MAX_IMAGEN_MB = 2
+# Maximum image size in MB (used by validate_image in serializers.py)
+MAX_IMAGE_MB = 2
 
-# Tipo de llave primaria por defecto de los modelos
+# Default primary key type for models
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 
-# Configuración global de Django REST Framework
+# Global Django REST Framework configuration
 REST_FRAMEWORK = {
-    # Se acepta token (Postman, apps) y sesión (API navegable en el navegador)
+    # Token (Postman, apps) and session (browsable API in the browser) are accepted
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework.authentication.TokenAuthentication",
         "rest_framework.authentication.SessionAuthentication",
     ],
-    # Por defecto todo pide login; cada vista abre lo que es público (ej. el catálogo)
+    # Everything requires login by default; each view opens what is public (e.g. the catalog)
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",
     ],
-    # Filtros (?marca=), búsqueda (?search=) y orden (?ordering=) disponibles en todas las vistas
+    # Filters (?brand=), search (?search=) and ordering (?ordering=) available on every view
     "DEFAULT_FILTER_BACKENDS": [
         "django_filters.rest_framework.DjangoFilterBackend",
         "rest_framework.filters.SearchFilter",
         "rest_framework.filters.OrderingFilter",
     ],
-    # Paginación: 10 resultados por página (?page=2)
+    # Pagination: 10 results per page (?page=2)
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 10,
-    # Límite de peticiones para login y registro (ScopedRateThrottle en views.py)
+    # Request limits for login and registration (ScopedRateThrottle in views.py)
     "DEFAULT_THROTTLE_RATES": {
         "login": "10/min",
-        "registro": "5/min",
+        "register": "5/min",
     },
 }

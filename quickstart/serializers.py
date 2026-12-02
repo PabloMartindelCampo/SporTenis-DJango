@@ -8,289 +8,313 @@ from django.contrib.auth.password_validation import validate_password
 from django.db import transaction
 from rest_framework import serializers
 
-from .models import Categoria, Inventario, Marca, MovimientoInventario, Tenis
-from .services import registrar_movimiento
+from .models import Brand, Category, Inventory, InventoryMovement, Sneaker
+from .services import register_movement
 
-EXTENSIONES_IMAGEN = {".jpg", ".jpeg", ".png", ".webp"}
+IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 
 
-def validar_imagen(imagen):
-    if imagen is None:
-        return imagen
-    ext = os.path.splitext(imagen.name)[1].lower()
-    if ext not in EXTENSIONES_IMAGEN:
+def validate_image(image):
+    """Shared validation for brand logos and sneaker images."""
+    if image is None:
+        return image
+    ext = os.path.splitext(image.name)[1].lower()
+    if ext not in IMAGE_EXTENSIONS:
         raise serializers.ValidationError(
-            f"Formato no permitido ({ext}). Usa: {', '.join(sorted(EXTENSIONES_IMAGEN))}."
+            f"Format not allowed ({ext}). Use: {', '.join(sorted(IMAGE_EXTENSIONS))}."
         )
-    max_mb = getattr(settings, "MAX_IMAGEN_MB", 2)
-    if imagen.size > max_mb * 1024 * 1024:
-        raise serializers.ValidationError(f"La imagen no puede pesar más de {max_mb} MB.")
-    return imagen
+    max_mb = getattr(settings, "MAX_IMAGE_MB", 2)
+    if image.size > max_mb * 1024 * 1024:
+        raise serializers.ValidationError(f"The image cannot be larger than {max_mb} MB.")
+    return image
 
 
-class CategoriaSerializer(serializers.ModelSerializer):
+# ---------------------------------------------------------------- Categories
+
+class CategorySerializer(serializers.ModelSerializer):
     class Meta:
-        model = Categoria
-        fields = ["id", "nombre", "descripcion"]
+        model = Category
+        fields = ["id", "name", "description"]
 
-    def validate_nombre(self, value):
-        qs = Categoria.objects.filter(nombre__iexact=value)
+    def validate_name(self, value):
+        qs = Category.objects.filter(name__iexact=value)
         if self.instance:
             qs = qs.exclude(pk=self.instance.pk)
         if qs.exists():
-            raise serializers.ValidationError("Ya existe una categoría con ese nombre.")
+            raise serializers.ValidationError("A category with that name already exists.")
         return value
 
 
-class InventarioTallaSerializer(serializers.ModelSerializer):
-    bajo_stock = serializers.BooleanField(read_only=True)
+# ---------------------------------------------------------------- Inventory
+
+class InventorySizeSerializer(serializers.ModelSerializer):
+    """One size with its stock. Used nested inside Sneaker."""
+    low_stock = serializers.BooleanField(read_only=True)
 
     class Meta:
-        model = Inventario
-        fields = ["id", "talla", "cantidad", "stock_minimo", "bajo_stock"]
+        model = Inventory
+        fields = ["id", "size", "quantity", "min_stock", "low_stock"]
 
-    def validate_talla(self, value):
+    def validate_size(self, value):
+        # Only whole or half sizes: 25, 25.5, 26...
         if (value * 2) % 1 != 0:
-            raise serializers.ValidationError("La talla debe ser entera o media (ej. 26 o 26.5).")
+            raise serializers.ValidationError("The size must be a whole or half size "
+                                              "(e.g. 26 or 26.5).")
         return value
 
 
-class InventarioSerializer(InventarioTallaSerializer):
-    tenis_nombre = serializers.CharField(source="tenis.__str__", read_only=True)
-    sku = serializers.CharField(source="tenis.sku", read_only=True)
-    cantidad_inicial = serializers.IntegerField(write_only=True, required=False, min_value=0,
+class InventorySerializer(InventorySizeSerializer):
+    """/inventory/ endpoint. The quantity only changes through movements."""
+    sneaker_name = serializers.CharField(source="sneaker.__str__", read_only=True)
+    sku = serializers.CharField(source="sneaker.sku", read_only=True)
+    initial_quantity = serializers.IntegerField(write_only=True, required=False, min_value=0,
                                                 default=0)
 
-    class Meta(InventarioTallaSerializer.Meta):
-        fields = ["id", "tenis", "sku", "tenis_nombre", "talla", "cantidad", "cantidad_inicial",
-                  "stock_minimo", "bajo_stock"]
-        read_only_fields = ["cantidad"]
+    class Meta(InventorySizeSerializer.Meta):
+        fields = ["id", "sneaker", "sku", "sneaker_name", "size", "quantity", "initial_quantity",
+                  "min_stock", "low_stock"]
+        read_only_fields = ["quantity"]
         validators = []
 
     def validate(self, attrs):
-        tenis = attrs.get("tenis", getattr(self.instance, "tenis", None))
-        talla = attrs.get("talla", getattr(self.instance, "talla", None))
-        qs = Inventario.objects.filter(tenis=tenis, talla=talla)
+        sneaker = attrs.get("sneaker", getattr(self.instance, "sneaker", None))
+        size = attrs.get("size", getattr(self.instance, "size", None))
+        qs = Inventory.objects.filter(sneaker=sneaker, size=size)
         if self.instance:
             qs = qs.exclude(pk=self.instance.pk)
         if qs.exists():
             raise serializers.ValidationError(
-                {"talla": f"Ese modelo ya tiene registrada la talla {talla}."}
+                {"size": f"That model already has size {size} registered."}
             )
         return attrs
 
     @transaction.atomic
     def create(self, validated_data):
-        cantidad_inicial = validated_data.pop("cantidad_inicial", 0)
-        inventario = Inventario.objects.create(cantidad=0, **validated_data)
-        if cantidad_inicial:
-            registrar_movimiento(inventario, MovimientoInventario.Tipo.ENTRADA, cantidad_inicial,
-                                 usuario=self.context["request"].user, motivo="Stock inicial")
-            inventario.refresh_from_db()
-        return inventario
+        initial_quantity = validated_data.pop("initial_quantity", 0)
+        inventory = Inventory.objects.create(quantity=0, **validated_data)
+        if initial_quantity:
+            register_movement(inventory, InventoryMovement.Type.IN, initial_quantity,
+                              user=self.context["request"].user, reason="Initial stock")
+            inventory.refresh_from_db()
+        return inventory
 
     def update(self, instance, validated_data):
-        validated_data.pop("cantidad_inicial", None)
+        validated_data.pop("initial_quantity", None)
         return super().update(instance, validated_data)
 
 
-class MovimientoSerializer(serializers.ModelSerializer):
-    usuario = serializers.CharField(source="usuario.username", read_only=True, default=None)
-    tenis = serializers.CharField(source="inventario.tenis.__str__", read_only=True)
-    talla = serializers.DecimalField(source="inventario.talla", max_digits=3, decimal_places=1,
-                                     read_only=True)
+class MovementSerializer(serializers.ModelSerializer):
+    user = serializers.CharField(source="user.username", read_only=True, default=None)
+    sneaker = serializers.CharField(source="inventory.sneaker.__str__", read_only=True)
+    size = serializers.DecimalField(source="inventory.size", max_digits=3, decimal_places=1,
+                                    read_only=True)
 
     class Meta:
-        model = MovimientoInventario
-        fields = ["id", "inventario", "tenis", "talla", "tipo", "cantidad", "stock_anterior",
-                  "stock_resultante", "motivo", "usuario", "fecha"]
-        read_only_fields = ["stock_anterior", "stock_resultante", "fecha"]
+        model = InventoryMovement
+        fields = ["id", "inventory", "sneaker", "size", "type", "quantity", "previous_stock",
+                  "resulting_stock", "reason", "user", "date"]
+        read_only_fields = ["previous_stock", "resulting_stock", "date"]
 
     def validate(self, attrs):
-        if attrs["tipo"] != MovimientoInventario.Tipo.AJUSTE and attrs["cantidad"] < 1:
+        if attrs["type"] != InventoryMovement.Type.ADJUSTMENT and attrs["quantity"] < 1:
             raise serializers.ValidationError(
-                {"cantidad": "Las entradas y salidas deben ser de al menos 1 par."}
+                {"quantity": "Stock in and stock out movements must be at least 1 pair."}
             )
-        if attrs["tipo"] == MovimientoInventario.Tipo.AJUSTE and not attrs.get("motivo"):
+        if attrs["type"] == InventoryMovement.Type.ADJUSTMENT and not attrs.get("reason"):
             raise serializers.ValidationError(
-                {"motivo": "Los ajustes deben indicar el motivo (ej. conteo físico)."}
+                {"reason": "Adjustments must include a reason (e.g. physical count)."}
             )
-        inv = attrs["inventario"]
-        if attrs["tipo"] == MovimientoInventario.Tipo.SALIDA and attrs["cantidad"] > inv.cantidad:
+        inv = attrs["inventory"]
+        if attrs["type"] == InventoryMovement.Type.OUT and attrs["quantity"] > inv.quantity:
             raise serializers.ValidationError(
-                {"cantidad": f"Stock insuficiente: hay {inv.cantidad} pares en talla {inv.talla} "
-                             f"y se intentan sacar {attrs['cantidad']}."}
+                {"quantity": f"Insufficient stock: there are {inv.quantity} pairs in size "
+                             f"{inv.size} and you are trying to remove {attrs['quantity']}."}
             )
         return attrs
 
     def create(self, validated_data):
-        return registrar_movimiento(usuario=self.context["request"].user, **validated_data)
+        # The logic (add, subtract, validate stock) lives in services.py
+        return register_movement(user=self.context["request"].user, **validated_data)
 
 
-class MarcaResumenSerializer(serializers.ModelSerializer):
+# ---------------------------------------------------------------- Brands
+
+class BrandSummarySerializer(serializers.ModelSerializer):
     class Meta:
-        model = Marca
-        fields = ["id", "nombre", "logo"]
+        model = Brand
+        fields = ["id", "name", "logo"]
 
 
-class MarcaSerializer(serializers.ModelSerializer):
-    total_modelos = serializers.IntegerField(read_only=True)
+class BrandSerializer(serializers.ModelSerializer):
+    total_models = serializers.IntegerField(read_only=True)
 
     class Meta:
-        model = Marca
-        fields = ["id", "nombre", "pais_origen", "logo", "total_modelos"]
+        model = Brand
+        fields = ["id", "name", "country", "logo", "total_models"]
 
-    def validate_nombre(self, value):
-        qs = Marca.objects.filter(nombre__iexact=value)
+    def validate_name(self, value):
+        qs = Brand.objects.filter(name__iexact=value)
         if self.instance:
             qs = qs.exclude(pk=self.instance.pk)
         if qs.exists():
-            raise serializers.ValidationError("Ya existe una marca con ese nombre.")
+            raise serializers.ValidationError("A brand with that name already exists.")
         return value
 
     def validate_logo(self, value):
-        return validar_imagen(value)
+        return validate_image(value)
 
 
-class TenisResumenSerializer(serializers.ModelSerializer):
-    stock_total = serializers.SerializerMethodField()
+# ---------------------------------------------------------------- Sneakers
+
+class SneakerSummarySerializer(serializers.ModelSerializer):
+    total_stock = serializers.SerializerMethodField()
 
     class Meta:
-        model = Tenis
-        fields = ["id", "sku", "nombre", "color", "precio", "precio_oferta", "imagen", "estado",
-                  "stock_total"]
+        model = Sneaker
+        fields = ["id", "sku", "name", "color", "price", "sale_price", "image", "status",
+                  "total_stock"]
 
-    def get_stock_total(self, obj):
-        return sum(i.cantidad for i in obj.inventario.all())
-
-
-class MarcaDetalleSerializer(MarcaSerializer):
-    tenis = TenisResumenSerializer(many=True, read_only=True)
-
-    class Meta(MarcaSerializer.Meta):
-        fields = MarcaSerializer.Meta.fields + ["tenis"]
+    def get_total_stock(self, obj):
+        return sum(i.quantity for i in obj.inventory.all())
 
 
-class TenisSerializer(serializers.ModelSerializer):
-    marca = MarcaResumenSerializer(read_only=True)
-    categorias = CategoriaSerializer(many=True, read_only=True)
-    marca_id = serializers.PrimaryKeyRelatedField(queryset=Marca.objects.all(), source="marca",
+class BrandDetailSerializer(BrandSerializer):
+    """Brand with all its sneaker models nested."""
+    sneakers = SneakerSummarySerializer(many=True, read_only=True)
+
+    class Meta(BrandSerializer.Meta):
+        fields = BrandSerializer.Meta.fields + ["sneakers"]
+
+
+class SneakerSerializer(serializers.ModelSerializer):
+    # Read: full nested objects
+    brand = BrandSummarySerializer(read_only=True)
+    categories = CategorySerializer(many=True, read_only=True)
+    # Write: only the IDs
+    brand_id = serializers.PrimaryKeyRelatedField(queryset=Brand.objects.all(), source="brand",
                                                   write_only=True)
-    categoria_ids = serializers.PrimaryKeyRelatedField(queryset=Categoria.objects.all(),
-                                                       source="categorias", many=True,
-                                                       write_only=True, required=False)
-    inventario = InventarioTallaSerializer(many=True, required=False)
+    category_ids = serializers.PrimaryKeyRelatedField(queryset=Category.objects.all(),
+                                                      source="categories", many=True,
+                                                      write_only=True, required=False)
+    # Nested inventory: always returned and can be sent when creating
+    inventory = InventorySizeSerializer(many=True, required=False)
 
-    genero_display = serializers.CharField(source="get_genero_display", read_only=True)
-    stock_total = serializers.SerializerMethodField()
-    disponible = serializers.SerializerMethodField()
-    es_favorito = serializers.SerializerMethodField()
+    gender_display = serializers.CharField(source="get_gender_display", read_only=True)
+    total_stock = serializers.SerializerMethodField()
+    available = serializers.SerializerMethodField()
+    is_favorite = serializers.SerializerMethodField()
 
     class Meta:
-        model = Tenis
-        fields = ["id", "sku", "nombre", "descripcion", "marca", "marca_id", "categorias",
-                  "categoria_ids", "color", "genero", "genero_display", "precio",
-                  "precio_oferta", "imagen", "estado", "stock_total", "disponible",
-                  "es_favorito", "inventario", "creado", "actualizado"]
-        read_only_fields = ["estado", "creado", "actualizado"]
+        model = Sneaker
+        fields = ["id", "sku", "name", "description", "brand", "brand_id", "categories",
+                  "category_ids", "color", "gender", "gender_display", "price",
+                  "sale_price", "image", "status", "total_stock", "available",
+                  "is_favorite", "inventory", "created", "updated"]
+        read_only_fields = ["status", "created", "updated"]
 
+    # ----- computed fields
 
-    def get_stock_total(self, obj):
-        return sum(i.cantidad for i in obj.inventario.all())
+    def get_total_stock(self, obj):
+        return sum(i.quantity for i in obj.inventory.all())
 
-    def get_disponible(self, obj):
-        return obj.estado == Tenis.Estado.ACTIVO and self.get_stock_total(obj) > 0
+    def get_available(self, obj):
+        return obj.status == Sneaker.Status.ACTIVE and self.get_total_stock(obj) > 0
 
-    def get_es_favorito(self, obj):
-        # En listados viene anotado desde TenisViewSet (una sola consulta para toda la página)
-        if hasattr(obj, "favorito_anotado"):
-            return obj.favorito_anotado
+    def get_is_favorite(self, obj):
+        # In lists it comes annotated from SneakerViewSet (a single query for the whole page)
+        if hasattr(obj, "annotated_favorite"):
+            return obj.annotated_favorite
         request = self.context.get("request")
         if not request or not request.user.is_authenticated:
             return False
-        return obj.favoritos.filter(pk=request.user.pk).exists()
+        return obj.favorites.filter(pk=request.user.pk).exists()
 
+    # ----- field validations
 
     def validate_sku(self, value):
         value = value.strip().upper()
         if not re.fullmatch(r"[A-Z0-9-]{4,20}", value):
             raise serializers.ValidationError(
-                "El SKU debe tener de 4 a 20 caracteres: letras, números o guiones."
+                "The SKU must be 4 to 20 characters long: letters, numbers or hyphens."
             )
         return value
 
-    def validate_nombre(self, value):
+    def validate_name(self, value):
         if len(value.strip()) < 3:
-            raise serializers.ValidationError("El nombre debe tener al menos 3 caracteres.")
+            raise serializers.ValidationError("The name must be at least 3 characters long.")
         return value.strip()
 
-    def validate_precio(self, value):
+    def validate_price(self, value):
         if value > Decimal("50000"):
-            raise serializers.ValidationError("El precio no puede ser mayor a $50,000.")
+            raise serializers.ValidationError("The price cannot be greater than $50,000.")
         return value
 
-    def validate_imagen(self, value):
-        return validar_imagen(value)
+    def validate_image(self, value):
+        return validate_image(value)
 
-    def validate_inventario(self, value):
-        tallas = [item["talla"] for item in value]
-        repetidas = {str(t) for t in tallas if tallas.count(t) > 1}
-        if repetidas:
+    def validate_inventory(self, value):
+        sizes = [item["size"] for item in value]
+        repeated = {str(s) for s in sizes if sizes.count(s) > 1}
+        if repeated:
             raise serializers.ValidationError(
-                f"Tallas repetidas: {', '.join(sorted(repetidas))}."
+                f"Repeated sizes: {', '.join(sorted(repeated))}."
             )
         return value
 
+    # ----- validation across several fields
 
     def validate(self, attrs):
-        precio = attrs.get("precio", getattr(self.instance, "precio", None))
-        oferta = attrs.get("precio_oferta", getattr(self.instance, "precio_oferta", None))
-        if oferta is not None and precio is not None and oferta >= precio:
+        price = attrs.get("price", getattr(self.instance, "price", None))
+        sale_price = attrs.get("sale_price", getattr(self.instance, "sale_price", None))
+        if sale_price is not None and price is not None and sale_price >= price:
             raise serializers.ValidationError(
-                {"precio_oferta": "El precio de oferta debe ser menor al precio normal."}
+                {"sale_price": "The sale price must be lower than the regular price."}
             )
-        if self.instance and "inventario" in attrs:
+        if self.instance and "inventory" in attrs:
             raise serializers.ValidationError(
-                {"inventario": "El inventario no se edita aquí; usa /api/inventario/ "
-                               "o /api/movimientos/."}
+                {"inventory": "The inventory is not edited here; use /api/inventory/ "
+                              "or /api/movements/."}
             )
         return attrs
 
+    # ----- creation with nested inventory
 
     @transaction.atomic
     def create(self, validated_data):
-        inventario_data = validated_data.pop("inventario", [])
-        categorias = validated_data.pop("categorias", [])
-        tenis = Tenis.objects.create(**validated_data)
-        tenis.categorias.set(categorias)
+        inventory_data = validated_data.pop("inventory", [])
+        categories = validated_data.pop("categories", [])
+        sneaker = Sneaker.objects.create(**validated_data)
+        sneaker.categories.set(categories)
 
-        usuario = self.context["request"].user
-        for item in inventario_data:
-            cantidad = item.pop("cantidad", 0)
-            inv = Inventario.objects.create(tenis=tenis, cantidad=0, **item)
-            if cantidad:
-                registrar_movimiento(inv, MovimientoInventario.Tipo.ENTRADA, cantidad,
-                                     usuario=usuario, motivo="Stock inicial")
-        return tenis
-
-
-class TenisVendidoSerializer(TenisSerializer):
-    pares_vendidos = serializers.IntegerField(read_only=True)
-
-    class Meta(TenisSerializer.Meta):
-        fields = TenisSerializer.Meta.fields + ["pares_vendidos"]
+        user = self.context["request"].user
+        for item in inventory_data:
+            quantity = item.pop("quantity", 0)
+            inv = Inventory.objects.create(sneaker=sneaker, quantity=0, **item)
+            if quantity:
+                register_movement(inv, InventoryMovement.Type.IN, quantity,
+                                  user=user, reason="Initial stock")
+        return sneaker
 
 
-class EstadoSerializer(serializers.Serializer):
-    estado = serializers.ChoiceField(choices=Tenis.Estado.choices)
+class BestSellerSerializer(SneakerSerializer):
+    pairs_sold = serializers.IntegerField(read_only=True)
+
+    class Meta(SneakerSerializer.Meta):
+        fields = SneakerSerializer.Meta.fields + ["pairs_sold"]
 
 
-class ImagenSerializer(serializers.Serializer):
-    imagen = serializers.ImageField()
+class StatusSerializer(serializers.Serializer):
+    status = serializers.ChoiceField(choices=Sneaker.Status.choices)
 
-    def validate_imagen(self, value):
-        return validar_imagen(value)
 
+class ImageSerializer(serializers.Serializer):
+    image = serializers.ImageField()
+
+    def validate_image(self, value):
+        return validate_image(value)
+
+
+# ---------------------------------------------------------------- Users
 
 class RegisterSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, required=True,
@@ -303,12 +327,12 @@ class RegisterSerializer(serializers.ModelSerializer):
 
     def validate_email(self, value):
         if User.objects.filter(email__iexact=value).exists():
-            raise serializers.ValidationError("Este email ya está registrado.")
+            raise serializers.ValidationError("This email is already registered.")
         return value
 
     def validate_username(self, value):
         if User.objects.filter(username__iexact=value).exists():
-            raise serializers.ValidationError("Este username ya está registrado.")
+            raise serializers.ValidationError("This username is already registered.")
         return value
 
     def create(self, validated_data):
@@ -316,19 +340,19 @@ class RegisterSerializer(serializers.ModelSerializer):
 
 
 class UserSerializer(serializers.ModelSerializer):
-    total_favoritos = serializers.IntegerField(source="tenis_favoritos.count", read_only=True)
+    total_favorites = serializers.IntegerField(source="favorite_sneakers.count", read_only=True)
 
     class Meta:
         model = User
-        fields = ["id", "username", "email", "is_staff", "total_favoritos"]
+        fields = ["id", "username", "email", "is_staff", "total_favorites"]
         read_only_fields = ["is_staff"]
 
     def validate_email(self, value):
         if User.objects.filter(email__iexact=value).exclude(pk=self.instance.pk).exists():
-            raise serializers.ValidationError("Ya existe un usuario con este email.")
+            raise serializers.ValidationError("A user with this email already exists.")
         return value
 
     def validate_username(self, value):
         if User.objects.filter(username__iexact=value).exclude(pk=self.instance.pk).exists():
-            raise serializers.ValidationError("Ya existe un usuario con este username.")
+            raise serializers.ValidationError("A user with this username already exists.")
         return value

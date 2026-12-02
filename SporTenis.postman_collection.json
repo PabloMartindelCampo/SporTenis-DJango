@@ -1,8 +1,8 @@
 {
   "info": {
-    "name": "Tienda de Tenis API",
+    "name": "SporTenis API",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Proyecto Final Tópicos Avanzados de Desarrollo Web. Primero ejecuta 'Login admin': guarda el token automáticamente."
+    "description": "Final Project - Advanced Topics in Web Development. Run 'Admin login' first: it saves the token automatically."
   },
   "auth": {
     "type": "apikey",
@@ -34,20 +34,20 @@
       "value": ""
     },
     {
-      "key": "tenis_id",
+      "key": "sneaker_id",
       "value": "1"
     },
     {
-      "key": "nuevo_id",
+      "key": "new_id",
       "value": ""
     }
   ],
   "item": [
     {
-      "name": "1. Autenticación",
+      "name": "1. Authentication",
       "item": [
         {
-          "name": "Registrar usuario",
+          "name": "Register user",
           "request": {
             "method": "POST",
             "header": [
@@ -68,7 +68,7 @@
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"username\": \"jonathan\",\n  \"email\": \"jonathan@correo.com\",\n  \"password\": \"MiClave2026\"\n}"
+              "raw": "{\n  \"username\": \"jonathan\",\n  \"email\": \"jonathan@mail.com\",\n  \"password\": \"MyPassword2026\"\n}"
             },
             "auth": {
               "type": "noauth"
@@ -76,7 +76,7 @@
           }
         },
         {
-          "name": "Login cliente (guarda token)",
+          "name": "Customer login (saves token)",
           "request": {
             "method": "POST",
             "header": [
@@ -94,10 +94,10 @@
                 "api-token-auth"
               ]
             },
-            "description": "Para probar como usuario normal: crear o editar responde 403 y el inventario no es visible.",
+            "description": "To test as a regular user: create/edit returns 403 and the inventory is not visible.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"username\": \"cliente\",\n  \"password\": \"Cliente12345\"\n}"
+              "raw": "{\n  \"username\": \"customer\",\n  \"password\": \"Customer12345\"\n}"
             },
             "auth": {
               "type": "noauth"
@@ -117,96 +117,7 @@
           ]
         },
         {
-          "name": "Mi perfil",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{base_url}}/me/",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "me"
-              ]
-            },
-            "description": ""
-          }
-        },
-        {
-          "name": "Editar mi perfil",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/me/",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "me"
-              ]
-            },
-            "description": "",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"email\": \"nuevo@correo.com\"\n}"
-            }
-          }
-        },
-        {
-          "name": "Renovar token (guarda el nuevo)",
-          "request": {
-            "method": "POST",
-            "header": [],
-            "url": {
-              "raw": "{{base_url}}/reset-token/",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "reset-token"
-              ]
-            },
-            "description": "Borra el token actual y entrega uno nuevo."
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const d = pm.response.json();",
-                  "if (d.token) { pm.collectionVariables.set('token', d.token); }"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Logout (borra el token)",
-          "request": {
-            "method": "POST",
-            "header": [],
-            "url": {
-              "raw": "{{base_url}}/logout/",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "logout"
-              ]
-            },
-            "description": ""
-          }
-        },
-        {
-          "name": "Login admin (guarda token)",
+          "name": "Admin login (saves token)",
           "request": {
             "method": "POST",
             "header": [
@@ -224,7 +135,7 @@
                 "api-token-auth"
               ]
             },
-            "description": "Ejecútalo antes de lo demás: guarda el token de admin en la variable {{token}}.",
+            "description": "Run it before everything else: it stores the admin token in {{token}}.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"Admin12345\"\n}"
@@ -245,93 +156,26 @@
               }
             }
           ]
-        }
-      ]
-    },
-    {
-      "name": "2. Catálogo (CRUD)",
-      "item": [
+        },
         {
-          "name": "Listar tenis",
+          "name": "My profile",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/tenis/",
+              "raw": "{{base_url}}/me/",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "tenis"
+                "me"
               ]
             },
-            "description": "",
-            "auth": {
-              "type": "noauth"
-            }
+            "description": ""
           }
         },
         {
-          "name": "Ver un tenis",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{base_url}}/tenis/{{tenis_id}}/",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "tenis",
-                "{{tenis_id}}"
-              ]
-            },
-            "description": "",
-            "auth": {
-              "type": "noauth"
-            }
-          }
-        },
-        {
-          "name": "Crear tenis con inventario anidado",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/tenis/",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "tenis"
-              ]
-            },
-            "description": "Solo admin. Crea el tenis y sus tallas en una sola petición.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"sku\": \"NK-DUNK-LOW\",\n  \"nombre\": \"Dunk Low Retro\",\n  \"descripcion\": \"Clásico de basketball de los 80.\",\n  \"marca_id\": 1,\n  \"categoria_ids\": [\n    2,\n    3\n  ],\n  \"color\": \"Blanco/Negro\",\n  \"genero\": \"U\",\n  \"precio\": \"2599.00\",\n  \"precio_oferta\": \"2299.00\",\n  \"inventario\": [\n    {\n      \"talla\": \"25\",\n      \"cantidad\": 4\n    },\n    {\n      \"talla\": \"26\",\n      \"cantidad\": 6\n    },\n    {\n      \"talla\": \"27\",\n      \"cantidad\": 3\n    }\n  ]\n}"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const d = pm.response.json();",
-                  "if (d.id) { pm.collectionVariables.set('nuevo_id', d.id); }"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Editar precio del nuevo (PATCH)",
+          "name": "Edit my profile",
           "request": {
             "method": "PATCH",
             "header": [
@@ -341,52 +185,84 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/tenis/{{nuevo_id}}/",
+              "raw": "{{base_url}}/me/",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "tenis",
-                "{{nuevo_id}}"
+                "me"
               ]
             },
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"precio\": \"2699.00\"\n}"
+              "raw": "{\n  \"email\": \"new@mail.com\"\n}"
             }
           }
         },
         {
-          "name": "Borrar el tenis nuevo",
+          "name": "Reset token",
           "request": {
-            "method": "DELETE",
+            "method": "POST",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/tenis/{{nuevo_id}}/",
+              "raw": "{{base_url}}/reset-token/",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "tenis",
-                "{{nuevo_id}}"
+                "reset-token"
               ]
             },
-            "description": "Si ya tiene ventas responde 400: hay que descontinuarlo."
-          }
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json();",
+                  "if (d.token) { pm.collectionVariables.set('token', d.token); }"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "Listar marcas",
+          "name": "Logout (deletes the token)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/logout/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "logout"
+              ]
+            },
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Catalog (CRUD)",
+      "item": [
+        {
+          "name": "List sneakers",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/marcas/",
+              "raw": "{{base_url}}/sneakers/",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "marcas"
+                "sneakers"
               ]
             },
             "description": "",
@@ -396,17 +272,141 @@
           }
         },
         {
-          "name": "Marca con sus tenis (anidado)",
+          "name": "Sneaker detail",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/marcas/1/",
+              "raw": "{{base_url}}/sneakers/{{sneaker_id}}/",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "marcas",
+                "sneakers",
+                "{{sneaker_id}}"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Create sneaker with nested inventory",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sneakers/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sneakers"
+              ]
+            },
+            "description": "Admin only. Creates the sneaker and its sizes in a single request.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"NK-DUNK-LOW\",\n  \"name\": \"Dunk Low Retro\",\n  \"description\": \"1980s basketball classic.\",\n  \"brand_id\": 1,\n  \"category_ids\": [\n    2,\n    3\n  ],\n  \"color\": \"White/Black\",\n  \"gender\": \"U\",\n  \"price\": \"2599.00\",\n  \"sale_price\": \"2299.00\",\n  \"inventory\": [\n    {\n      \"size\": \"25\",\n      \"quantity\": 4\n    },\n    {\n      \"size\": \"26\",\n      \"quantity\": 6\n    },\n    {\n      \"size\": \"27\",\n      \"quantity\": 3\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json();",
+                  "if (d.id) { pm.collectionVariables.set('new_id', d.id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Edit the new sneaker's price (PATCH)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sneakers/{{new_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sneakers",
+                "{{new_id}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"price\": \"2699.00\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Delete the new sneaker",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/sneakers/{{new_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sneakers",
+                "{{new_id}}"
+              ]
+            },
+            "description": "If it already has sales it returns 400: discontinue it instead."
+          }
+        },
+        {
+          "name": "List brands",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/brands/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "brands"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Brand with its sneakers (nested)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/brands/1/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "brands",
                 "1"
               ]
             },
@@ -417,7 +417,7 @@
           }
         },
         {
-          "name": "Crear marca",
+          "name": "Create brand",
           "request": {
             "method": "POST",
             "header": [
@@ -427,33 +427,33 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/marcas/",
+              "raw": "{{base_url}}/brands/",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "marcas"
+                "brands"
               ]
             },
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nombre\": \"Reebok\",\n  \"pais_origen\": \"Reino Unido\"\n}"
+              "raw": "{\n  \"name\": \"Reebok\",\n  \"country\": \"United Kingdom\"\n}"
             }
           }
         },
         {
-          "name": "Listar categorías",
+          "name": "List categories",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/categorias/",
+              "raw": "{{base_url}}/categories/",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "categorias"
+                "categories"
               ]
             },
             "description": "",
@@ -463,7 +463,7 @@
           }
         },
         {
-          "name": "Crear categoría",
+          "name": "Create category",
           "request": {
             "method": "POST",
             "header": [
@@ -473,38 +473,38 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/categorias/",
+              "raw": "{{base_url}}/categories/",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "categorias"
+                "categories"
               ]
             },
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nombre\": \"Outdoor\",\n  \"descripcion\": \"Senderismo\"\n}"
+              "raw": "{\n  \"name\": \"Outdoor\",\n  \"description\": \"Hiking\"\n}"
             }
           }
         }
       ]
     },
     {
-      "name": "3. Búsqueda y filtros",
+      "name": "3. Search and filters",
       "item": [
         {
-          "name": "Buscar 'air'",
+          "name": "Search 'air'",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/tenis/?search=air",
+              "raw": "{{base_url}}/sneakers/?search=air",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "tenis"
+                "sneakers"
               ],
               "query": [
                 {
@@ -520,21 +520,21 @@
           }
         },
         {
-          "name": "Por marca",
+          "name": "By brand",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/tenis/?marca=1",
+              "raw": "{{base_url}}/sneakers/?brand=1",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "tenis"
+                "sneakers"
               ],
               "query": [
                 {
-                  "key": "marca",
+                  "key": "brand",
                   "value": "1"
                 }
               ]
@@ -546,21 +546,21 @@
           }
         },
         {
-          "name": "Por categoría",
+          "name": "By category",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/tenis/?categoria=1",
+              "raw": "{{base_url}}/sneakers/?category=1",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "tenis"
+                "sneakers"
               ],
               "query": [
                 {
-                  "key": "categoria",
+                  "key": "category",
                   "value": "1"
                 }
               ]
@@ -572,25 +572,25 @@
           }
         },
         {
-          "name": "Rango de precio",
+          "name": "Price range",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/tenis/?precio_min=1500&precio_max=3000",
+              "raw": "{{base_url}}/sneakers/?min_price=1500&max_price=3000",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "tenis"
+                "sneakers"
               ],
               "query": [
                 {
-                  "key": "precio_min",
+                  "key": "min_price",
                   "value": "1500"
                 },
                 {
-                  "key": "precio_max",
+                  "key": "max_price",
                   "value": "3000"
                 }
               ]
@@ -602,21 +602,21 @@
           }
         },
         {
-          "name": "Con existencias en talla 26.5",
+          "name": "In stock in size 26.5",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/tenis/?talla=26.5",
+              "raw": "{{base_url}}/sneakers/?size=26.5",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "tenis"
+                "sneakers"
               ],
               "query": [
                 {
-                  "key": "talla",
+                  "key": "size",
                   "value": "26.5"
                 }
               ]
@@ -628,21 +628,21 @@
           }
         },
         {
-          "name": "Solo disponibles",
+          "name": "Available only",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/tenis/?disponible=true",
+              "raw": "{{base_url}}/sneakers/?available=true",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "tenis"
+                "sneakers"
               ],
               "query": [
                 {
-                  "key": "disponible",
+                  "key": "available",
                   "value": "true"
                 }
               ]
@@ -654,21 +654,21 @@
           }
         },
         {
-          "name": "En oferta",
+          "name": "On sale",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/tenis/?en_oferta=true",
+              "raw": "{{base_url}}/sneakers/?on_sale=true",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "tenis"
+                "sneakers"
               ],
               "query": [
                 {
-                  "key": "en_oferta",
+                  "key": "on_sale",
                   "value": "true"
                 }
               ]
@@ -680,92 +680,26 @@
           }
         },
         {
-          "name": "Por color",
+          "name": "Women, ordered by price",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/tenis/?color=Negro",
+              "raw": "{{base_url}}/sneakers/?gender=W&ordering=price",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "tenis"
+                "sneakers"
               ],
               "query": [
                 {
-                  "key": "color",
-                  "value": "Negro"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "name": "Descontinuados",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{base_url}}/tenis/?estado=DESCONTINUADO",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "tenis"
-              ],
-              "query": [
-                {
-                  "key": "estado",
-                  "value": "DESCONTINUADO"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "name": "Ordenar por nombre",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{base_url}}/tenis/?ordering=nombre",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "tenis"
-              ],
-              "query": [
-                {
-                  "key": "ordering",
-                  "value": "nombre"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "name": "Mujer, ordenado por precio",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{base_url}}/tenis/?genero=M&ordering=precio",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "tenis"
-              ],
-              "query": [
-                {
-                  "key": "genero",
-                  "value": "M"
+                  "key": "gender",
+                  "value": "W"
                 },
                 {
                   "key": "ordering",
-                  "value": "precio"
+                  "value": "price"
                 }
               ]
             },
@@ -776,17 +710,17 @@
           }
         },
         {
-          "name": "Más stock primero",
+          "name": "Most stock first",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/tenis/?ordering=-stock",
+              "raw": "{{base_url}}/sneakers/?ordering=-stock",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "tenis"
+                "sneakers"
               ],
               "query": [
                 {
@@ -802,30 +736,30 @@
           }
         },
         {
-          "name": "Combinado",
+          "name": "Combined filters",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/tenis/?categoria=1&disponible=true&ordering=-precio",
+              "raw": "{{base_url}}/sneakers/?category=1&available=true&ordering=-price",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "tenis"
+                "sneakers"
               ],
               "query": [
                 {
-                  "key": "categoria",
+                  "key": "category",
                   "value": "1"
                 },
                 {
-                  "key": "disponible",
+                  "key": "available",
                   "value": "true"
                 },
                 {
                   "key": "ordering",
-                  "value": "-precio"
+                  "value": "-price"
                 }
               ]
             },
@@ -838,66 +772,66 @@
       ]
     },
     {
-      "name": "4. Acciones personalizadas",
+      "name": "4. Custom actions",
       "item": [
         {
-          "name": "Agregar a favoritos",
+          "name": "Add to favorites",
           "request": {
             "method": "POST",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/tenis/{{tenis_id}}/favorito/",
+              "raw": "{{base_url}}/sneakers/{{sneaker_id}}/favorite/",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "tenis",
-                "{{tenis_id}}",
-                "favorito"
+                "sneakers",
+                "{{sneaker_id}}",
+                "favorite"
               ]
             },
             "description": ""
           }
         },
         {
-          "name": "Quitar de favoritos",
+          "name": "Remove from favorites",
           "request": {
             "method": "DELETE",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/tenis/{{tenis_id}}/favorito/",
+              "raw": "{{base_url}}/sneakers/{{sneaker_id}}/favorite/",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "tenis",
-                "{{tenis_id}}",
-                "favorito"
+                "sneakers",
+                "{{sneaker_id}}",
+                "favorite"
               ]
             },
             "description": ""
           }
         },
         {
-          "name": "Mis favoritos",
+          "name": "My favorites",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/tenis/favoritos/",
+              "raw": "{{base_url}}/sneakers/favorites/",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "tenis",
-                "favoritos"
+                "sneakers",
+                "favorites"
               ]
             },
             "description": ""
           }
         },
         {
-          "name": "Descontinuar (admin)",
+          "name": "Discontinue (admin)",
           "request": {
             "method": "PATCH",
             "header": [
@@ -907,25 +841,25 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/tenis/{{tenis_id}}/estado/",
+              "raw": "{{base_url}}/sneakers/{{sneaker_id}}/status/",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "tenis",
-                "{{tenis_id}}",
-                "estado"
+                "sneakers",
+                "{{sneaker_id}}",
+                "status"
               ]
             },
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"estado\": \"DESCONTINUADO\"\n}"
+              "raw": "{\n  \"status\": \"DISCONTINUED\"\n}"
             }
           }
         },
         {
-          "name": "Reactivar (admin)",
+          "name": "Reactivate (admin)",
           "request": {
             "method": "PATCH",
             "header": [
@@ -935,37 +869,37 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/tenis/{{tenis_id}}/estado/",
+              "raw": "{{base_url}}/sneakers/{{sneaker_id}}/status/",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "tenis",
-                "{{tenis_id}}",
-                "estado"
+                "sneakers",
+                "{{sneaker_id}}",
+                "status"
               ]
             },
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"estado\": \"ACTIVO\"\n}"
+              "raw": "{\n  \"status\": \"ACTIVE\"\n}"
             }
           }
         },
         {
-          "name": "Tallas disponibles",
+          "name": "Sizes available",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/tenis/{{tenis_id}}/disponibilidad/",
+              "raw": "{{base_url}}/sneakers/{{sneaker_id}}/availability/",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "tenis",
-                "{{tenis_id}}",
-                "disponibilidad"
+                "sneakers",
+                "{{sneaker_id}}",
+                "availability"
               ]
             },
             "description": "",
@@ -975,21 +909,21 @@
           }
         },
         {
-          "name": "Más vendidos",
+          "name": "Best sellers",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/tenis/mas-vendidos/",
+              "raw": "{{base_url}}/sneakers/best-sellers/",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "tenis",
-                "mas-vendidos"
+                "sneakers",
+                "best-sellers"
               ]
             },
-            "description": "Ranking por pares vendidos (suma de movimientos SALIDA). Acepta los mismos filtros que /tenis/, por ejemplo ?marca=1.",
+            "description": "",
             "auth": {
               "type": "noauth"
             }
@@ -998,42 +932,42 @@
       ]
     },
     {
-      "name": "5. Inventario (admin)",
+      "name": "5. Inventory (admin)",
       "item": [
         {
-          "name": "Listar inventario",
+          "name": "List inventory",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/inventario/",
+              "raw": "{{base_url}}/inventory/",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "inventario"
+                "inventory"
               ]
             },
             "description": ""
           }
         },
         {
-          "name": "Inventario de un tenis",
+          "name": "Inventory of a sneaker",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/inventario/?tenis={{tenis_id}}",
+              "raw": "{{base_url}}/inventory/?sneaker={{sneaker_id}}",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "inventario"
+                "inventory"
               ],
               "query": [
                 {
-                  "key": "tenis",
-                  "value": "{{tenis_id}}"
+                  "key": "sneaker",
+                  "value": "{{sneaker_id}}"
                 }
               ]
             },
@@ -1041,21 +975,21 @@
           }
         },
         {
-          "name": "Tallas agotadas",
+          "name": "Out-of-stock sizes",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/inventario/?sin_stock=true",
+              "raw": "{{base_url}}/inventory/?out_of_stock=true",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "inventario"
+                "inventory"
               ],
               "query": [
                 {
-                  "key": "sin_stock",
+                  "key": "out_of_stock",
                   "value": "true"
                 }
               ]
@@ -1064,43 +998,43 @@
           }
         },
         {
-          "name": "Bajo stock",
+          "name": "Low stock",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/inventario/bajo-stock/",
+              "raw": "{{base_url}}/inventory/low-stock/",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "inventario",
-                "bajo-stock"
+                "inventory",
+                "low-stock"
               ]
             },
             "description": ""
           }
         },
         {
-          "name": "Resumen general",
+          "name": "Summary",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/inventario/resumen/",
+              "raw": "{{base_url}}/inventory/summary/",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "inventario",
-                "resumen"
+                "inventory",
+                "summary"
               ]
             },
             "description": ""
           }
         },
         {
-          "name": "Agregar talla",
+          "name": "Add size",
           "request": {
             "method": "POST",
             "header": [
@@ -1110,23 +1044,23 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/inventario/",
+              "raw": "{{base_url}}/inventory/",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "inventario"
+                "inventory"
               ]
             },
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"tenis\": 1,\n  \"talla\": \"30\",\n  \"cantidad_inicial\": 3,\n  \"stock_minimo\": 1\n}"
+              "raw": "{\n  \"sneaker\": 1,\n  \"size\": \"30\",\n  \"initial_quantity\": 3,\n  \"min_stock\": 1\n}"
             }
           }
         },
         {
-          "name": "Entrada de mercancía",
+          "name": "Stock in",
           "request": {
             "method": "POST",
             "header": [
@@ -1136,23 +1070,23 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/movimientos/",
+              "raw": "{{base_url}}/movements/",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "movimientos"
+                "movements"
               ]
             },
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"inventario\": 1,\n  \"tipo\": \"ENTRADA\",\n  \"cantidad\": 10,\n  \"motivo\": \"Pedido a proveedor\"\n}"
+              "raw": "{\n  \"inventory\": 15,\n  \"type\": \"IN\",\n  \"quantity\": 10,\n  \"reason\": \"Supplier order\"\n}"
             }
           }
         },
         {
-          "name": "Venta (salida)",
+          "name": "Sale (stock out)",
           "request": {
             "method": "POST",
             "header": [
@@ -1162,23 +1096,23 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/movimientos/",
+              "raw": "{{base_url}}/movements/",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "movimientos"
+                "movements"
               ]
             },
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"inventario\": 1,\n  \"tipo\": \"SALIDA\",\n  \"cantidad\": 1,\n  \"motivo\": \"Venta mostrador\"\n}"
+              "raw": "{\n  \"inventory\": 15,\n  \"type\": \"OUT\",\n  \"quantity\": 1,\n  \"reason\": \"Counter sale\"\n}"
             }
           }
         },
         {
-          "name": "Venta sin stock suficiente (400)",
+          "name": "Sale with insufficient stock (400)",
           "request": {
             "method": "POST",
             "header": [
@@ -1188,23 +1122,23 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/movimientos/",
+              "raw": "{{base_url}}/movements/",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "movimientos"
+                "movements"
               ]
             },
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"inventario\": 1,\n  \"tipo\": \"SALIDA\",\n  \"cantidad\": 999\n}"
+              "raw": "{\n  \"inventory\": 15,\n  \"type\": \"OUT\",\n  \"quantity\": 999\n}"
             }
           }
         },
         {
-          "name": "Ajuste por conteo físico",
+          "name": "Physical count adjustment",
           "request": {
             "method": "POST",
             "header": [
@@ -1214,132 +1148,88 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/movimientos/",
+              "raw": "{{base_url}}/movements/",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "movimientos"
+                "movements"
               ]
             },
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"inventario\": 1,\n  \"tipo\": \"AJUSTE\",\n  \"cantidad\": 7,\n  \"motivo\": \"Conteo físico\"\n}"
+              "raw": "{\n  \"inventory\": 15,\n  \"type\": \"ADJUSTMENT\",\n  \"quantity\": 7,\n  \"reason\": \"Physical count\"\n}"
             }
           }
         },
         {
-          "name": "Historial de movimientos",
+          "name": "Movement history",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/movimientos/",
+              "raw": "{{base_url}}/movements/",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "movimientos"
+                "movements"
               ]
             },
             "description": ""
           }
         },
         {
-          "name": "Solo ventas",
+          "name": "Sales only",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/movimientos/?tipo=SALIDA",
+              "raw": "{{base_url}}/movements/?type=OUT",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "movimientos"
+                "movements"
               ],
               "query": [
                 {
-                  "key": "tipo",
-                  "value": "SALIDA"
+                  "key": "type",
+                  "value": "OUT"
                 }
               ]
             },
             "description": ""
-          }
-        },
-        {
-          "name": "Inventario de una marca",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{base_url}}/inventario/?marca=1",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "inventario"
-              ],
-              "query": [
-                {
-                  "key": "marca",
-                  "value": "1"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "name": "Movimientos de un tenis",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{base_url}}/movimientos/?inventario__tenis={{tenis_id}}",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "movimientos"
-              ],
-              "query": [
-                {
-                  "key": "inventario__tenis",
-                  "value": "{{tenis_id}}"
-                }
-              ]
-            }
           }
         }
       ]
     },
     {
-      "name": "6. Imágenes",
+      "name": "6. Images",
       "item": [
         {
-          "name": "Subir imagen a un tenis",
+          "name": "Upload sneaker image",
           "request": {
             "method": "POST",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/tenis/{{tenis_id}}/imagen/",
+              "raw": "{{base_url}}/sneakers/{{sneaker_id}}/image/",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "tenis",
-                "{{tenis_id}}",
-                "imagen"
+                "sneakers",
+                "{{sneaker_id}}",
+                "image"
               ]
             },
-            "description": "Body form-data: en la clave 'imagen' cambia el tipo a File y elige la foto (jpg, png o webp, máx 2 MB).",
+            "description": "form-data body: change the 'image' key type to File and choose the photo (jpg, png or webp, max 2 MB).",
             "body": {
               "mode": "formdata",
               "formdata": [
                 {
-                  "key": "imagen",
+                  "key": "image",
                   "type": "file",
                   "src": []
                 }
@@ -1348,17 +1238,17 @@
           }
         },
         {
-          "name": "Crear marca con logo",
+          "name": "Create brand with logo",
           "request": {
             "method": "POST",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/marcas/",
+              "raw": "{{base_url}}/brands/",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "marcas"
+                "brands"
               ]
             },
             "description": "",
@@ -1366,13 +1256,13 @@
               "mode": "formdata",
               "formdata": [
                 {
-                  "key": "nombre",
+                  "key": "name",
                   "value": "Asics",
                   "type": "text"
                 },
                 {
-                  "key": "pais_origen",
-                  "value": "Japón",
+                  "key": "country",
+                  "value": "Japan",
                   "type": "text"
                 },
                 {
@@ -1387,10 +1277,10 @@
       ]
     },
     {
-      "name": "7. Validaciones (deben fallar con 400)",
+      "name": "7. Validations (must return 400)",
       "item": [
         {
-          "name": "Oferta mayor al precio",
+          "name": "Sale price higher than price",
           "request": {
             "method": "POST",
             "header": [
@@ -1400,23 +1290,23 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/tenis/",
+              "raw": "{{base_url}}/sneakers/",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "tenis"
+                "sneakers"
               ]
             },
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"sku\": \"TEST-01\",\n  \"nombre\": \"Prueba\",\n  \"marca_id\": 1,\n  \"color\": \"Rojo\",\n  \"precio\": \"1000\",\n  \"precio_oferta\": \"1500\"\n}"
+              "raw": "{\n  \"sku\": \"TEST-01\",\n  \"name\": \"Test\",\n  \"brand_id\": 1,\n  \"color\": \"Red\",\n  \"price\": \"1000\",\n  \"sale_price\": \"1500\"\n}"
             }
           }
         },
         {
-          "name": "SKU inválido",
+          "name": "Invalid SKU",
           "request": {
             "method": "POST",
             "header": [
@@ -1426,23 +1316,23 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/tenis/",
+              "raw": "{{base_url}}/sneakers/",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "tenis"
+                "sneakers"
               ]
             },
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"sku\": \"sku con espacios\",\n  \"nombre\": \"Prueba\",\n  \"marca_id\": 1,\n  \"color\": \"Rojo\",\n  \"precio\": \"1000\"\n}"
+              "raw": "{\n  \"sku\": \"sku with spaces\",\n  \"name\": \"Test\",\n  \"brand_id\": 1,\n  \"color\": \"Red\",\n  \"price\": \"1000\"\n}"
             }
           }
         },
         {
-          "name": "Tallas repetidas",
+          "name": "Repeated sizes",
           "request": {
             "method": "POST",
             "header": [
@@ -1452,23 +1342,23 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/tenis/",
+              "raw": "{{base_url}}/sneakers/",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "tenis"
+                "sneakers"
               ]
             },
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"sku\": \"TEST-02\",\n  \"nombre\": \"Prueba\",\n  \"marca_id\": 1,\n  \"color\": \"Rojo\",\n  \"precio\": \"1000\",\n  \"inventario\": [\n    {\n      \"talla\": \"26\",\n      \"cantidad\": 1\n    },\n    {\n      \"talla\": \"26\",\n      \"cantidad\": 2\n    }\n  ]\n}"
+              "raw": "{\n  \"sku\": \"TEST-02\",\n  \"name\": \"Test\",\n  \"brand_id\": 1,\n  \"color\": \"Red\",\n  \"price\": \"1000\",\n  \"inventory\": [\n    {\n      \"size\": \"26\",\n      \"quantity\": 1\n    },\n    {\n      \"size\": \"26\",\n      \"quantity\": 2\n    }\n  ]\n}"
             }
           }
         },
         {
-          "name": "Talla 26.3",
+          "name": "Size 26.3",
           "request": {
             "method": "POST",
             "header": [
@@ -1478,23 +1368,23 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/inventario/",
+              "raw": "{{base_url}}/inventory/",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "inventario"
+                "inventory"
               ]
             },
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"tenis\": 1,\n  \"talla\": \"26.3\"\n}"
+              "raw": "{\n  \"sneaker\": 1,\n  \"size\": \"26.3\"\n}"
             }
           }
         },
         {
-          "name": "Ajuste sin motivo",
+          "name": "Adjustment without reason",
           "request": {
             "method": "POST",
             "header": [
@@ -1504,23 +1394,23 @@
               }
             ],
             "url": {
-              "raw": "{{base_url}}/movimientos/",
+              "raw": "{{base_url}}/movements/",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
-                "movimientos"
+                "movements"
               ]
             },
             "description": "",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"inventario\": 1,\n  \"tipo\": \"AJUSTE\",\n  \"cantidad\": 5\n}"
+              "raw": "{\n  \"inventory\": 15,\n  \"type\": \"ADJUSTMENT\",\n  \"quantity\": 5\n}"
             }
           }
         },
         {
-          "name": "Registro con contraseña débil",
+          "name": "Register with weak password",
           "request": {
             "method": "POST",
             "header": [
@@ -1542,221 +1432,6 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"username\": \"x\",\n  \"email\": \"x@x.com\",\n  \"password\": \"123\"\n}"
-            },
-            "auth": {
-              "type": "noauth"
-            }
-          }
-        },
-        {
-          "name": "Nombre muy corto",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/tenis/",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "tenis"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"sku\": \"TEST-01\",\n  \"nombre\": \"ab\",\n  \"marca_id\": 1,\n  \"color\": \"Rojo\",\n  \"precio\": \"1999\"\n}"
-            }
-          }
-        },
-        {
-          "name": "Precio mayor a 50,000",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/tenis/",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "tenis"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"sku\": \"TEST-01\",\n  \"nombre\": \"Modelo prueba\",\n  \"marca_id\": 1,\n  \"color\": \"Rojo\",\n  \"precio\": \"60000\"\n}"
-            }
-          }
-        },
-        {
-          "name": "Editar inventario desde el tenis",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/tenis/{{tenis_id}}/",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "tenis",
-                "{{tenis_id}}"
-              ]
-            },
-            "description": "El inventario solo cambia con /api/movimientos/.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"inventario\": [\n    {\n      \"talla\": 26,\n      \"cantidad\": 100\n    }\n  ]\n}"
-            }
-          }
-        },
-        {
-          "name": "Talla repetida en inventario",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/inventario/",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "inventario"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"tenis\": 1,\n  \"talla\": 25,\n  \"cantidad_inicial\": 1\n}"
-            }
-          }
-        },
-        {
-          "name": "Entrada con cantidad 0",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/movimientos/",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "movimientos"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"inventario\": 1,\n  \"tipo\": \"ENTRADA\",\n  \"cantidad\": 0\n}"
-            }
-          }
-        },
-        {
-          "name": "Marca repetida (mayúsculas)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/marcas/",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "marcas"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"nombre\": \"NIKE\"\n}"
-            }
-          }
-        },
-        {
-          "name": "Borrar marca con tenis",
-          "request": {
-            "method": "DELETE",
-            "header": [],
-            "url": {
-              "raw": "{{base_url}}/marcas/1/",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "marcas",
-                "1"
-              ]
-            }
-          }
-        },
-        {
-          "name": "Borrar tenis con ventas",
-          "request": {
-            "method": "DELETE",
-            "header": [],
-            "url": {
-              "raw": "{{base_url}}/tenis/{{tenis_id}}/",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "tenis",
-                "{{tenis_id}}"
-              ]
-            },
-            "description": "Responde 400 y pide descontinuarlo con la acción estado."
-          }
-        },
-        {
-          "name": "Registro con email repetido",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/register/",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "register"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"username\": \"otro\",\n  \"email\": \"ADMIN@tenis.local\",\n  \"password\": \"Segura12345\"\n}"
             },
             "auth": {
               "type": "noauth"

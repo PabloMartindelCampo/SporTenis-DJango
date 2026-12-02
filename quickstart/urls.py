@@ -4,11 +4,11 @@ from rest_framework.routers import DefaultRouter
 from . import views
 
 router = DefaultRouter()
-router.register(r"marcas", views.MarcaViewSet, basename="marca")
-router.register(r"categorias", views.CategoriaViewSet, basename="categoria")
-router.register(r"tenis", views.TenisViewSet, basename="tenis")
-router.register(r"inventario", views.InventarioViewSet, basename="inventario")
-router.register(r"movimientos", views.MovimientoViewSet, basename="movimiento")
+router.register(r"brands", views.BrandViewSet, basename="brand")
+router.register(r"categories", views.CategoryViewSet, basename="category")
+router.register(r"sneakers", views.SneakerViewSet, basename="sneaker")
+router.register(r"inventory", views.InventoryViewSet, basename="inventory")
+router.register(r"movements", views.MovementViewSet, basename="movement")
 
 urlpatterns = [
     path("", include(router.urls)),

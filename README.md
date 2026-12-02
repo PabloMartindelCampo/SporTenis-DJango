@@ -1,155 +1,155 @@
-# Tienda de Tenis: API REST con inventario
+# SporTenis: REST API with inventory
 
-Proyecto Final de Tópicos Avanzados de Desarrollo Web. Es una API REST hecha con Django REST Framework que expone un catálogo de tenis (marcas, categorías y modelos) y controla el inventario por talla, con historial de entradas, salidas y ajustes.
+Final Project for Advanced Topics in Web Development. A REST API built with Django REST Framework that exposes a sneaker catalog (brands, categories and models) and manages stock per size, with a history of stock in, stock out and adjustments.
 
-## Instalación
+## Installation
 
-Requiere Python 3.13 o superior (probado con 3.14). Desde la carpeta raíz del proyecto (donde está `manage.py`):
+Requires Python 3.13 or newer (tested with 3.14). From the project root folder (where `manage.py` is):
 
 ```bash
 python -m venv .venv
 .venv\Scripts\activate            # Windows  (Mac/Linux: source .venv/bin/activate)
 pip install -r requirements.txt
 python manage.py migrate
-python manage.py cargar_datos     # datos de ejemplo: 6 marcas, 14 tenis, tallas, ventas e imágenes
+python manage.py load_data        # sample data: 6 brands, 14 sneakers, sizes, sales and images
 python manage.py runserver
 ```
 
-`cargar_datos` crea dos usuarios de prueba:
+`load_data` creates two test users:
 
-| Usuario | Contraseña | Rol |
+| User | Password | Role |
 |---|---|---|
-| `admin` | `Admin12345` | staff (puede todo y entra al panel `/admin/`) |
-| `cliente` | `Cliente12345` | usuario normal (consulta y maneja sus favoritos) |
+| `admin` | `Admin12345` | staff (full access and the `/admin/` site) |
+| `customer` | `Customer12345` | regular user (reads the catalog and manages their favorites) |
 
-- API navegable: http://127.0.0.1:8000/api/
-- Panel de administración: http://127.0.0.1:8000/admin/
-- Pruebas automáticas: `python manage.py test quickstart` (49 pruebas)
+- Browsable API: http://127.0.0.1:8000/api/
+- Admin site: http://127.0.0.1:8000/admin/
+- Automated tests: `python manage.py test quickstart` (49 tests)
 
-### Variables de entorno (opcionales)
+### Environment variables (optional)
 
-En desarrollo no hace falta definir nada. En producción:
+Nothing needs to be set in development. In production:
 
-| Variable | Para qué | Valor por defecto |
+| Variable | Purpose | Default |
 |---|---|---|
-| `DJANGO_SECRET_KEY` | Clave secreta de Django | una clave insegura solo para desarrollo |
+| `DJANGO_SECRET_KEY` | Django secret key | an insecure key for development only |
 | `DJANGO_DEBUG` | `true` / `false` | `true` |
-| `DJANGO_ALLOWED_HOSTS` | Dominios permitidos, separados por coma | vacío (con `DEBUG` activo basta para `localhost`) |
+| `DJANGO_ALLOWED_HOSTS` | Allowed domains, comma-separated | empty (with `DEBUG` on, `localhost` works) |
 
-## Probar con Postman
+## Testing with Postman
 
-Importa `TiendaTenis.postman_collection.json`. Ejecuta la carpeta **1. Autenticación** completa (o solo **Login admin**, que es la última): guarda el token en la variable `{{token}}` y todas las demás peticiones lo usan solas. La colección tiene 68 peticiones organizadas por tema, incluida una carpeta de validaciones que deben fallar con 400.
+Import `SporTenis.postman_collection.json`. Run the whole **1. Authentication** folder (or just **Admin login**, the last login): it stores the token in the `{{token}}` variable and every other request uses it automatically. The collection has 54 requests grouped by topic, including a folder of validations that must fail with 400.
 
-Para subir imágenes, el body va en **form-data**. En la clave `imagen`, cambia el tipo de *Text* a *File* y elige la foto.
+To upload images the body goes in **form-data**. On the `image` key, change the type from *Text* to *File* and pick the photo.
 
-## Modelo de datos
+## Data model
 
 ```
-Marca 1 ──< N Tenis N >──< N Categoria
-                │ N >──< N User        (favoritos)
+Brand 1 ──< N Sneaker N >──< N Category
+                │ N >──< N User        (favorites)
                 │
                 1
-                └──< N Inventario (una fila por talla)
+                └──< N Inventory (one row per size)
                           1
-                          └──< N MovimientoInventario (ENTRADA / SALIDA / AJUSTE) >── User
+                          └──< N InventoryMovement (IN / OUT / ADJUSTMENT) >── User
 ```
 
-- **Tenis.stock_total** = suma de las existencias de todas sus tallas.
-- **Inventario.cantidad** no se edita directamente: solo cambia al registrar un movimiento, así cada cambio de stock queda en el historial con quién lo hizo y por qué.
-- **MovimientoInventario** guarda el stock anterior y el resultante. Se puede crear y consultar, pero no editar ni borrar.
+- **Sneaker.total_stock** = sum of the stock of all its sizes.
+- **Inventory.quantity** is never edited directly: it only changes when a movement is registered, so every stock change is recorded with who made it and why.
+- **InventoryMovement** stores the previous and resulting stock. It can be created and read, but not edited or deleted.
 
 ## Endpoints
 
-Todos van bajo `/api/`. Header de autenticación: `Authorization: Token <token>`.
+All of them live under `/api/`. Authentication header: `Authorization: Token <token>`.
 
-| Método | Ruta | Quién | Qué hace |
+| Method | Path | Who | What it does |
 |---|---|---|---|
-| POST | `register/` | público | Crear cuenta |
-| POST | `api-token-auth/` | público | Login: devuelve `token`, `user_id`, `username`, `email`, `is_staff` |
-| GET / PATCH | `me/` | autenticado | Ver o editar mi perfil (email y username no pueden ser de otro usuario) |
-| POST | `logout/` | autenticado | Borrar el token (204) |
-| POST | `reset-token/` | autenticado | Borrar el token actual y obtener uno nuevo |
-| GET | `tenis/`, `marcas/`, `categorias/` | público | Consultar el catálogo |
-| POST / PUT / PATCH / DELETE | `tenis/`, `marcas/`, `categorias/` | admin | Administrar el catálogo |
-| POST / DELETE | `tenis/<id>/favorito/` | autenticado | Agregar o quitar de mis favoritos |
-| GET | `tenis/favoritos/` | autenticado | Mis favoritos |
-| PATCH | `tenis/<id>/estado/` | admin | `{"estado": "DESCONTINUADO"}` o `"ACTIVO"` |
-| POST | `tenis/<id>/imagen/` | admin | Subir o reemplazar la imagen (form-data) |
-| GET | `tenis/<id>/disponibilidad/` | público | Tallas con existencias |
-| GET | `tenis/mas-vendidos/` | público | Ranking por pares vendidos (suma de salidas); acepta los mismos filtros que `tenis/` |
-| CRUD | `inventario/` | admin | Tallas registradas por modelo |
-| GET | `inventario/bajo-stock/` | admin | Tallas con cantidad ≤ stock mínimo |
-| GET | `inventario/resumen/` | admin | Totales del inventario |
-| GET / POST | `movimientos/` | admin | Historial y registro de entradas, salidas y ajustes |
+| POST | `register/` | public | Create an account |
+| POST | `api-token-auth/` | public | Login: returns `token`, `user_id`, `username`, `email`, `is_staff` |
+| GET / PATCH | `me/` | authenticated | View or edit my profile (email and username cannot belong to another user) |
+| POST | `logout/` | authenticated | Delete the token (204) |
+| POST | `reset-token/` | authenticated | Delete the current token and get a new one |
+| GET | `sneakers/`, `brands/`, `categories/` | public | Browse the catalog |
+| POST / PUT / PATCH / DELETE | `sneakers/`, `brands/`, `categories/` | admin | Manage the catalog |
+| POST / DELETE | `sneakers/<id>/favorite/` | authenticated | Add to / remove from my favorites |
+| GET | `sneakers/favorites/` | authenticated | My favorites |
+| PATCH | `sneakers/<id>/status/` | admin | `{"status": "DISCONTINUED"}` or `"ACTIVE"` |
+| POST | `sneakers/<id>/image/` | admin | Upload or replace the image (form-data) |
+| GET | `sneakers/<id>/availability/` | public | Sizes in stock |
+| GET | `sneakers/best-sellers/` | public | Ranking by pairs sold (sum of stock-out movements); accepts the same filters as `sneakers/` |
+| CRUD | `inventory/` | admin | Sizes registered per model |
+| GET | `inventory/low-stock/` | admin | Sizes with quantity ≤ minimum stock |
+| GET | `inventory/summary/` | admin | Inventory totals |
+| GET / POST | `movements/` | admin | History and registration of stock in, stock out and adjustments |
 
-### Búsqueda, filtros y orden en `tenis/`
+### Search, filters and ordering on `sneakers/`
 
-| Parámetro | Ejemplo |
+| Parameter | Example |
 |---|---|
-| `search` | `?search=air` (busca en nombre, SKU, color, marca y descripción) |
-| `marca`, `categoria` | `?marca=1&categoria=3` |
-| `color` | `?color=Negro` |
-| `genero` | `?genero=M` (H, M, U, N) |
-| `estado` | `?estado=DESCONTINUADO` |
-| `precio_min`, `precio_max` | `?precio_min=1500&precio_max=3000` |
-| `talla` | `?talla=26.5` (solo modelos con existencias en esa talla) |
-| `disponible` | `?disponible=true` (activos y con stock) |
-| `en_oferta` | `?en_oferta=true` |
-| `ordering` | `?ordering=precio`, `-precio`, `nombre`, `-creado`, `-stock` |
-| `page` | `?page=2` (10 resultados por página) |
+| `search` | `?search=air` (searches name, SKU, color, brand and description) |
+| `brand`, `category` | `?brand=1&category=3` |
+| `color` | `?color=Black` |
+| `gender` | `?gender=W` (M = Men, W = Women, U = Unisex, K = Kids) |
+| `status` | `?status=DISCONTINUED` |
+| `min_price`, `max_price` | `?min_price=1500&max_price=3000` |
+| `size` | `?size=26.5` (only models with stock in that size) |
+| `available` | `?available=true` (active and in stock) |
+| `on_sale` | `?on_sale=true` |
+| `ordering` | `?ordering=price`, `-price`, `name`, `-created`, `-stock` |
+| `page` | `?page=2` (10 results per page) |
 
-En `inventario/`: `?tenis=`, `?talla=`, `?marca=`, `?sin_stock=true`. En `movimientos/`: `?tipo=SALIDA`, `?inventario=`, `?inventario__tenis=`, `?usuario=`.
+On `inventory/`: `?sneaker=`, `?size=`, `?brand=`, `?out_of_stock=true`. On `movements/`: `?type=OUT`, `?inventory=`, `?inventory__sneaker=`, `?user=`.
 
-## Dónde está cada punto del proyecto
+## Where each project requirement is
 
-| # | Punto | Archivo | Qué se implementó |
+| # | Requirement | File | What was implemented |
 |---|---|---|---|
-| 1 | Autenticación (token) | `views.py` → `CustomAuthToken`, `RegisterView`, `me`, `logout`, `reset_token` | Registro con `validate_password` y email/username únicos, login que devuelve el token con los datos del usuario, perfil editable, logout que borra el token y renovación de token. |
-| 2 | Modelos y relaciones | `models.py` | `ForeignKey` (Marca→Tenis, Tenis→Inventario, Inventario→Movimiento), `ManyToMany` (Tenis↔Categoría, Tenis↔User para favoritos), `UniqueConstraint` (una fila por tenis y talla), `TextChoices`. |
-| 3 | Panel de administración | `admin.py` | `list_display`, `list_filter`, `search_fields`, `list_editable`, `fieldsets`, miniaturas de imagen, inline de tallas dentro del tenis, acciones masivas (descontinuar/activar) e historial de solo lectura. Si se edita una cantidad desde el admin, se registra como movimiento. |
-| 4 | Serializers anidados | `serializers.py` → `TenisSerializer`, `MarcaDetalleSerializer` | El tenis trae su marca, categorías e inventario anidados, y se puede **crear con sus tallas en una sola petición** (anidado escribible). El detalle de una marca trae todos sus tenis. |
-| 5 | Búsqueda y filtros | `filters.py`, `views.py` | `SearchFilter`, `OrderingFilter` y `FilterSet` propios con filtros personalizados (talla con stock, disponible, rango de precio, en oferta). |
-| 6 | Vistas | `views.py` | `ModelViewSet` registrados con `DefaultRouter`, `GenericViewSet` con mixins (movimientos sin editar ni borrar), `CreateAPIView` para el registro y `@api_view` para `me`, `logout` y `reset-token`. |
-| 7 | Validaciones | `serializers.py`, `services.py` | Por campo (`validate_sku`, `validate_precio`, `validate_talla`, imagen), entre campos (`validate`: oferta < precio) y de negocio (no vender más de lo que hay, ajuste con motivo, no borrar tenis con ventas ni marcas con tenis). |
-| 8 | Subir archivos (imágenes) | `models.py`, `views.py` → acción `imagen` | `ImageField` en Tenis y Marca, validación de extensión y peso (máx 2 MB) y borrado de la imagen anterior al reemplazarla. |
-| 9 | Custom actions | `views.py` → `@action` | `favorito`, `favoritos`, `estado`, `imagen`, `disponibilidad`, `mas-vendidos`, `bajo-stock` y `resumen`, con permisos propios y códigos HTTP correctos (201, 204, 400, 403). |
-| 10 | Settings | `tienda_tenis/settings.py` | Bloque `REST_FRAMEWORK` (token, permisos, filtros y paginación por defecto), `MEDIA_URL`/`MEDIA_ROOT`, idioma `es-mx` y zona horaria de México, límites de peticiones (`DEFAULT_THROTTLE_RATES`) y `SECRET_KEY`/`DEBUG`/`ALLOWED_HOSTS` desde variables de entorno. |
+| 1 | Authentication (token) | `views.py` → `CustomAuthToken`, `RegisterView`, `me`, `logout`, `reset_token` | Registration with `validate_password` and unique email/username, login that returns the token with the user data, editable profile, logout that deletes the token and token renewal. |
+| 2 | Models and relationships | `models.py` | `ForeignKey` (Brand→Sneaker, Sneaker→Inventory, Inventory→Movement), `ManyToMany` (Sneaker↔Category, Sneaker↔User for favorites), `UniqueConstraint` (one row per sneaker and size), `TextChoices`. |
+| 3 | Admin site | `admin.py` | `list_display`, `list_filter`, `search_fields`, `list_editable`, `fieldsets`, image thumbnails, sizes inline inside the sneaker, bulk actions (discontinue/activate) and a read-only history. Editing a quantity from the admin is recorded as a movement. |
+| 4 | Nested serializers | `serializers.py` → `SneakerSerializer`, `BrandDetailSerializer` | A sneaker includes its brand, categories and inventory nested, and it can be **created together with its sizes in a single request** (writable nested). A brand's detail includes all its sneakers. |
+| 5 | Search and filters | `filters.py`, `views.py` | `SearchFilter`, `OrderingFilter` and custom `FilterSet`s with custom filters (size in stock, available, price range, on sale). |
+| 6 | Views | `views.py` | `ModelViewSet`s registered with `DefaultRouter`, `GenericViewSet` with mixins (movements cannot be edited or deleted), `CreateAPIView` for registration and `@api_view` for `me`, `logout` and `reset-token`. |
+| 7 | Validations | `serializers.py`, `services.py` | Per field (`validate_sku`, `validate_price`, `validate_size`, image), across fields (`validate`: sale price < price) and business rules (cannot sell more than in stock, adjustments need a reason, sneakers with sales and brands with sneakers cannot be deleted). |
+| 8 | File uploads (images) | `models.py`, `views.py` → `image` action | `ImageField` on Sneaker and Brand, extension and size validation (max 2 MB) and deletion of the previous image when it is replaced. |
+| 9 | Custom actions | `views.py` → `@action` | `favorite`, `favorites`, `status`, `image`, `availability`, `best-sellers`, `low-stock` and `summary`, with their own permissions and proper HTTP codes (201, 204, 400, 403). |
+| 10 | Settings | `sportenis/settings.py` | `REST_FRAMEWORK` block (token, permissions, filters and default pagination), `MEDIA_URL`/`MEDIA_ROOT`, English language and Mexico City time zone, request limits (`DEFAULT_THROTTLE_RATES`) and `SECRET_KEY`/`DEBUG`/`ALLOWED_HOSTS` from environment variables. |
 
-### Mejoras extra
+### Extra improvements
 
-- **Sin consultas repetidas en `es_favorito`:** el listado de tenis calcula si cada uno es favorito del usuario con una anotación `Exists` en la misma consulta. Antes se hacía una consulta extra por cada tenis de la página. La prueba `test_es_favorito_no_hace_una_consulta_por_tenis` lo comprueba.
-- **Más vendidos:** `GET tenis/mas-vendidos/` suma los movimientos `SALIDA` de cada modelo con `Subquery` + `Coalesce` y los ordena de mayor a menor.
-- **Límite de peticiones:** el login permite 10 intentos por minuto y el registro 5 por minuto por IP (`ScopedRateThrottle`). Al pasarse se responde 429, lo que frena ataques de fuerza bruta a contraseñas.
-- **Secretos fuera del código:** `SECRET_KEY`, `DEBUG` y `ALLOWED_HOSTS` se pueden definir con variables de entorno.
+- **No repeated queries for `is_favorite`:** the sneaker list computes whether each one is a favorite of the user with an `Exists` annotation in the same query. The test `test_is_favorite_does_not_query_once_per_sneaker` checks it.
+- **Best sellers:** `GET sneakers/best-sellers/` sums each model's `OUT` movements with `Subquery` + `Coalesce` and orders them from highest to lowest.
+- **Request limits:** login allows 10 attempts per minute and registration 5 per minute per IP (`ScopedRateThrottle`). Going over returns 429, which stops brute-force password attacks.
+- **Secrets outside the code:** `SECRET_KEY`, `DEBUG` and `ALLOWED_HOSTS` can be set with environment variables.
 
-### Permisos
+### Permissions
 
-- `IsAdminOrReadOnly` (`permissions.py`): cualquiera consulta el catálogo y solo el staff lo modifica. A diferencia de la versión vista en clase, también define `has_permission`, así que un usuario normal tampoco puede crear registros con POST.
-- El inventario y los movimientos usan `IsAdminUser`.
-- Los favoritos usan `IsAuthenticated`: cada usuario solo ve y modifica los suyos.
+- `IsAdminOrReadOnly` (`permissions.py`): anyone can read the catalog and only staff can modify it. It defines both `has_permission` and `has_object_permission`, so a regular user cannot create records with POST either.
+- Inventory and movements use `IsAdminUser`.
+- Favorites use `IsAuthenticated`: each user only sees and changes their own.
 
-## Estructura
+## Structure
 
 ```
 SporTenis-DJango/
-├── .venv/                 entorno virtual (no se sube a git)
-├── media/                 imágenes subidas: tenis/ y marcas/ (se crea con cargar_datos)
-├── tienda_tenis/          proyecto: settings.py, urls.py, wsgi.py, asgi.py
-├── quickstart/            app de la API
-│   ├── models.py          Marca, Categoria, Tenis, Inventario, MovimientoInventario
-│   ├── serializers.py     serializers anidados y validaciones
-│   ├── views.py           viewsets, acciones personalizadas, autenticación
-│   ├── filters.py         filtros personalizados
+├── .venv/                 virtual environment (not pushed to git)
+├── media/                 uploaded images: sneakers/ and brands/ (created by load_data)
+├── sportenis/             project: settings.py, urls.py, wsgi.py, asgi.py
+├── quickstart/            API app
+│   ├── models.py          Brand, Category, Sneaker, Inventory, InventoryMovement
+│   ├── serializers.py     nested serializers and validations
+│   ├── views.py           viewsets, custom actions, authentication
+│   ├── filters.py         custom filters
 │   ├── permissions.py     IsAdminOrReadOnly
-│   ├── services.py        lógica de movimientos de inventario
-│   ├── admin.py           panel personalizado
+│   ├── services.py        inventory movement logic
+│   ├── admin.py           customized admin
 │   ├── urls.py            router
-│   ├── tests.py           49 pruebas
+│   ├── tests.py           49 tests
 │   ├── migrations/
-│   └── management/commands/cargar_datos.py
-├── db.sqlite3             base de datos (se crea con migrate)
+│   └── management/commands/load_data.py
+├── db.sqlite3             database (created by migrate)
 ├── manage.py
-├── TiendaTenis.postman_collection.json
+├── SporTenis.postman_collection.json
 ├── requirements.txt
 └── README.md
 ```

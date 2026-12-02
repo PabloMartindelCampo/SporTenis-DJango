@@ -1,43 +1,55 @@
 import django_filters
 from django.db.models import Exists, OuterRef
 
-from .models import Categoria, Inventario, Marca, Tenis
+from .models import Brand, Category, Inventory, Sneaker
 
 
-class TenisFilter(django_filters.FilterSet):
-    marca = django_filters.ModelMultipleChoiceFilter(queryset=Marca.objects.all())
-    categoria = django_filters.ModelMultipleChoiceFilter(field_name="categorias",
-                                                         queryset=Categoria.objects.all())
-    precio_min = django_filters.NumberFilter(field_name="precio", lookup_expr="gte")
-    precio_max = django_filters.NumberFilter(field_name="precio", lookup_expr="lte")
-    talla = django_filters.NumberFilter(method="filtrar_talla")
-    disponible = django_filters.BooleanFilter(method="filtrar_disponible")
-    en_oferta = django_filters.BooleanFilter(field_name="precio_oferta", lookup_expr="isnull",
-                                             exclude=True)
+class SneakerFilter(django_filters.FilterSet):
+    """Filters for /api/sneakers/.
+
+    Examples:
+        ?brand=1
+        ?category=2
+        ?gender=W
+        ?min_price=1000&max_price=2500
+        ?size=26.5          -> only models with stock in that size
+        ?available=true     -> active and in stock
+        ?on_sale=true
+    """
+    brand = django_filters.ModelMultipleChoiceFilter(queryset=Brand.objects.all())
+    category = django_filters.ModelMultipleChoiceFilter(field_name="categories",
+                                                        queryset=Category.objects.all())
+    min_price = django_filters.NumberFilter(field_name="price", lookup_expr="gte")
+    max_price = django_filters.NumberFilter(field_name="price", lookup_expr="lte")
+    size = django_filters.NumberFilter(method="filter_size")
+    available = django_filters.BooleanFilter(method="filter_available")
+    on_sale = django_filters.BooleanFilter(field_name="sale_price", lookup_expr="isnull",
+                                           exclude=True)
 
     class Meta:
-        model = Tenis
-        fields = ["marca", "categoria", "genero", "estado", "color"]
+        model = Sneaker
+        fields = ["brand", "category", "gender", "status", "color"]
 
-    def filtrar_talla(self, queryset, name, value):
-        hay_stock = Inventario.objects.filter(tenis=OuterRef("pk"), talla=value, cantidad__gt=0)
-        return queryset.filter(Exists(hay_stock))
+    def filter_size(self, queryset, name, value):
+        in_stock = Inventory.objects.filter(sneaker=OuterRef("pk"), size=value, quantity__gt=0)
+        return queryset.filter(Exists(in_stock))
 
-    def filtrar_disponible(self, queryset, name, value):
-        hay_stock = Inventario.objects.filter(tenis=OuterRef("pk"), cantidad__gt=0)
-        disponibles = queryset.filter(Exists(hay_stock), estado=Tenis.Estado.ACTIVO)
+    def filter_available(self, queryset, name, value):
+        in_stock = Inventory.objects.filter(sneaker=OuterRef("pk"), quantity__gt=0)
+        available = queryset.filter(Exists(in_stock), status=Sneaker.Status.ACTIVE)
         if value:
-            return disponibles
-        return queryset.exclude(pk__in=disponibles.values("pk"))
+            return available
+        return queryset.exclude(pk__in=available.values("pk"))
 
 
-class InventarioFilter(django_filters.FilterSet):
-    marca = django_filters.NumberFilter(field_name="tenis__marca")
-    sin_stock = django_filters.BooleanFilter(method="filtrar_sin_stock")
+class InventoryFilter(django_filters.FilterSet):
+    """?sneaker=3  ?size=27  ?brand=1  ?out_of_stock=true"""
+    brand = django_filters.NumberFilter(field_name="sneaker__brand")
+    out_of_stock = django_filters.BooleanFilter(method="filter_out_of_stock")
 
     class Meta:
-        model = Inventario
-        fields = ["tenis", "talla"]
+        model = Inventory
+        fields = ["sneaker", "size"]
 
-    def filtrar_sin_stock(self, queryset, name, value):
-        return queryset.filter(cantidad=0) if value else queryset.filter(cantidad__gt=0)
+    def filter_out_of_stock(self, queryset, name, value):
+        return queryset.filter(quantity=0) if value else queryset.filter(quantity__gt=0)

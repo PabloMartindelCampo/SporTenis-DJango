@@ -11,196 +11,218 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 
-from .filters import InventarioFilter, TenisFilter
-from .models import Categoria, Inventario, Marca, MovimientoInventario, Tenis
+from .filters import InventoryFilter, SneakerFilter
+from .models import Brand, Category, Inventory, InventoryMovement, Sneaker
 from .permissions import IsAdminOrReadOnly
-from .serializers import (CategoriaSerializer, EstadoSerializer, ImagenSerializer,
-                          InventarioSerializer, InventarioTallaSerializer, MarcaDetalleSerializer,
-                          MarcaSerializer, MovimientoSerializer, RegisterSerializer,
-                          TenisSerializer, TenisVendidoSerializer, UserSerializer)
+from .serializers import (BestSellerSerializer, BrandDetailSerializer, BrandSerializer,
+                          CategorySerializer, ImageSerializer, InventorySerializer,
+                          InventorySizeSerializer, MovementSerializer, RegisterSerializer,
+                          SneakerSerializer, StatusSerializer, UserSerializer)
 
 
-class MarcaViewSet(viewsets.ModelViewSet):
+# ====================================================================== Catalog
+
+class BrandViewSet(viewsets.ModelViewSet):
+    """Brand CRUD. The detail view (/brands/<id>/) includes its sneakers nested."""
     permission_classes = [IsAdminOrReadOnly]
-    search_fields = ["nombre", "pais_origen"]
-    ordering_fields = ["nombre", "total_modelos"]
+    search_fields = ["name", "country"]
+    ordering_fields = ["name", "total_models"]
     parser_classes = [JSONParser, MultiPartParser, FormParser]
 
     def get_queryset(self):
-        qs = Marca.objects.annotate(total_modelos=Count("tenis")).order_by("nombre")
+        qs = Brand.objects.annotate(total_models=Count("sneakers")).order_by("name")
         if self.action == "retrieve":
-            qs = qs.prefetch_related("tenis__inventario")
+            qs = qs.prefetch_related("sneakers__inventory")
         return qs
 
     def get_serializer_class(self):
         if self.action == "retrieve":
-            return MarcaDetalleSerializer
-        return MarcaSerializer
+            return BrandDetailSerializer
+        return BrandSerializer
 
     def destroy(self, request, *args, **kwargs):
         try:
             return super().destroy(request, *args, **kwargs)
         except ProtectedError:
             return Response(
-                {"detail": "No se puede borrar una marca que tiene tenis registrados."},
+                {"detail": "A brand that has registered sneakers cannot be deleted."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
 
-class CategoriaViewSet(viewsets.ModelViewSet):
-    queryset = Categoria.objects.all()
-    serializer_class = CategoriaSerializer
+class CategoryViewSet(viewsets.ModelViewSet):
+    queryset = Category.objects.all()
+    serializer_class = CategorySerializer
     permission_classes = [IsAdminOrReadOnly]
-    search_fields = ["nombre"]
+    search_fields = ["name"]
 
 
-class TenisViewSet(viewsets.ModelViewSet):
-    serializer_class = TenisSerializer
+class SneakerViewSet(viewsets.ModelViewSet):
+    """Sneaker catalog.
+
+    Besides the CRUD it has these custom actions:
+      POST/DELETE  /sneakers/<id>/favorite/      add to / remove from my favorites
+      GET          /sneakers/favorites/          my favorites
+      PATCH        /sneakers/<id>/status/        activate / discontinue (admin)
+      POST         /sneakers/<id>/image/         upload image (admin)
+      GET          /sneakers/<id>/availability/  sizes in stock
+      GET          /sneakers/best-sellers/       sneakers ordered by pairs sold
+    """
+    serializer_class = SneakerSerializer
     permission_classes = [IsAdminOrReadOnly]
-    filterset_class = TenisFilter
-    search_fields = ["nombre", "sku", "color", "marca__nombre", "descripcion"]
-    ordering_fields = ["precio", "nombre", "creado", "stock"]
-    ordering = ["-creado"]
+    filterset_class = SneakerFilter
+    search_fields = ["name", "sku", "color", "brand__name", "description"]
+    ordering_fields = ["price", "name", "created", "stock"]
+    ordering = ["-created"]
     parser_classes = [JSONParser, MultiPartParser, FormParser]
 
     def get_queryset(self):
-        stock = (Inventario.objects.filter(tenis=OuterRef("pk"))
-                 .values("tenis").annotate(total=Sum("cantidad")).values("total"))
-        # es_favorito se calcula en la misma consulta con Exists, en vez de una consulta por tenis
+        stock = (Inventory.objects.filter(sneaker=OuterRef("pk"))
+                 .values("sneaker").annotate(total=Sum("quantity")).values("total"))
+        # is_favorite is computed in the same query with Exists, instead of one query per sneaker
         user = self.request.user
         if user.is_authenticated:
-            favorito = Exists(Tenis.favoritos.through.objects.filter(tenis=OuterRef("pk"),
-                                                                     user=user))
+            favorite = Exists(Sneaker.favorites.through.objects.filter(sneaker=OuterRef("pk"),
+                                                                       user=user))
         else:
-            favorito = Value(False, output_field=BooleanField())
-        return (Tenis.objects
-                .select_related("marca")
-                .prefetch_related("categorias", "inventario")
+            favorite = Value(False, output_field=BooleanField())
+        return (Sneaker.objects
+                .select_related("brand")
+                .prefetch_related("categories", "inventory")
                 .annotate(stock=Coalesce(Subquery(stock, output_field=IntegerField()), 0),
-                          favorito_anotado=favorito))
+                          annotated_favorite=favorite))
 
     def destroy(self, request, *args, **kwargs):
-        tenis = self.get_object()
-        vendido = MovimientoInventario.objects.filter(
-            inventario__tenis=tenis, tipo=MovimientoInventario.Tipo.SALIDA).exists()
-        if vendido:
+        sneaker = self.get_object()
+        sold = InventoryMovement.objects.filter(
+            inventory__sneaker=sneaker, type=InventoryMovement.Type.OUT).exists()
+        if sold:
             return Response(
-                {"detail": "Este modelo ya tiene ventas registradas; descontinúalo con "
-                           "PATCH /api/tenis/<id>/estado/ en lugar de borrarlo."},
+                {"detail": "This model already has registered sales; discontinue it with "
+                           "PATCH /api/sneakers/<id>/status/ instead of deleting it."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         return super().destroy(request, *args, **kwargs)
 
+    # ------------------------------------------------------------ custom actions
 
     @action(detail=True, methods=["post", "delete"],
             permission_classes=[permissions.IsAuthenticated])
-    def favorito(self, request, pk=None):
-        tenis = self.get_object()
+    def favorite(self, request, pk=None):
+        sneaker = self.get_object()
         if request.method == "POST":
-            if tenis.favoritos.filter(pk=request.user.pk).exists():
-                return Response({"detail": "Ya estaba en tus favoritos."},
+            if sneaker.favorites.filter(pk=request.user.pk).exists():
+                return Response({"detail": "It was already in your favorites."},
                                 status=status.HTTP_200_OK)
-            tenis.favoritos.add(request.user)
-            return Response({"detail": f"{tenis} agregado a favoritos."},
+            sneaker.favorites.add(request.user)
+            return Response({"detail": f"{sneaker} added to favorites."},
                             status=status.HTTP_201_CREATED)
-        tenis.favoritos.remove(request.user)
+        sneaker.favorites.remove(request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     @action(detail=False, methods=["get"], permission_classes=[permissions.IsAuthenticated])
-    def favoritos(self, request):
-        qs = self.filter_queryset(self.get_queryset().filter(favoritos=request.user))
+    def favorites(self, request):
+        qs = self.filter_queryset(self.get_queryset().filter(favorites=request.user))
         page = self.paginate_queryset(qs)
         serializer = self.get_serializer(page, many=True)
         return self.get_paginated_response(serializer.data)
 
-    @action(detail=True, methods=["patch"], permission_classes=[permissions.IsAdminUser])
-    def estado(self, request, pk=None):
-        tenis = self.get_object()
-        serializer = EstadoSerializer(data=request.data)
+    @action(detail=True, methods=["patch"], url_path="status",
+            permission_classes=[permissions.IsAdminUser])
+    def change_status(self, request, pk=None):
+        sneaker = self.get_object()
+        serializer = StatusSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        tenis.estado = serializer.validated_data["estado"]
-        tenis.save(update_fields=["estado", "actualizado"])
-        return Response({"id": tenis.id, "estado": tenis.estado,
-                         "detail": f"Estado cambiado a {tenis.get_estado_display()}."})
+        sneaker.status = serializer.validated_data["status"]
+        sneaker.save(update_fields=["status", "updated"])
+        return Response({"id": sneaker.id, "status": sneaker.status,
+                         "detail": f"Status changed to {sneaker.get_status_display()}."})
 
     @action(detail=True, methods=["post"], permission_classes=[permissions.IsAdminUser],
             parser_classes=[MultiPartParser, FormParser])
-    def imagen(self, request, pk=None):
-        tenis = self.get_object()
-        serializer = ImagenSerializer(data=request.data)
+    def image(self, request, pk=None):
+        sneaker = self.get_object()
+        serializer = ImageSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        if tenis.imagen:
-            tenis.imagen.delete(save=False)
-        tenis.imagen = serializer.validated_data["imagen"]
-        tenis.save(update_fields=["imagen", "actualizado"])
-        return Response({"imagen": request.build_absolute_uri(tenis.imagen.url)},
+        if sneaker.image:
+            sneaker.image.delete(save=False)  # deletes the previous file
+        sneaker.image = serializer.validated_data["image"]
+        sneaker.save(update_fields=["image", "updated"])
+        return Response({"image": request.build_absolute_uri(sneaker.image.url)},
                         status=status.HTTP_200_OK)
 
-    @action(detail=False, methods=["get"], url_path="mas-vendidos",
+    @action(detail=False, methods=["get"], url_path="best-sellers",
             permission_classes=[permissions.AllowAny])
-    def mas_vendidos(self, request):
-        vendidos = (MovimientoInventario.objects
-                    .filter(inventario__tenis=OuterRef("pk"), tipo=MovimientoInventario.Tipo.SALIDA)
-                    .values("inventario__tenis").annotate(total=Sum("cantidad")).values("total"))
-        # Se ordena después de filter_queryset para que no lo pise el ordering por defecto
+    def best_sellers(self, request):
+        sold = (InventoryMovement.objects
+                .filter(inventory__sneaker=OuterRef("pk"), type=InventoryMovement.Type.OUT)
+                .values("inventory__sneaker").annotate(total=Sum("quantity")).values("total"))
+        # Ordered after filter_queryset so the default ordering does not override it
         qs = (self.filter_queryset(self.get_queryset())
-              .annotate(pares_vendidos=Coalesce(Subquery(vendidos, output_field=IntegerField()), 0))
-              .filter(pares_vendidos__gt=0)
-              .order_by("-pares_vendidos", "nombre"))
+              .annotate(pairs_sold=Coalesce(Subquery(sold, output_field=IntegerField()), 0))
+              .filter(pairs_sold__gt=0)
+              .order_by("-pairs_sold", "name"))
         page = self.paginate_queryset(qs)
-        serializer = TenisVendidoSerializer(page, many=True, context=self.get_serializer_context())
+        serializer = BestSellerSerializer(page, many=True, context=self.get_serializer_context())
         return self.get_paginated_response(serializer.data)
 
     @action(detail=True, methods=["get"], permission_classes=[permissions.AllowAny])
-    def disponibilidad(self, request, pk=None):
-        tenis = self.get_object()
-        tallas = tenis.inventario.filter(cantidad__gt=0)
+    def availability(self, request, pk=None):
+        sneaker = self.get_object()
+        sizes = sneaker.inventory.filter(quantity__gt=0)
         return Response({
-            "tenis": str(tenis),
-            "disponible": tenis.estado == Tenis.Estado.ACTIVO and tallas.exists(),
-            "tallas": InventarioTallaSerializer(tallas, many=True).data,
+            "sneaker": str(sneaker),
+            "available": sneaker.status == Sneaker.Status.ACTIVE and sizes.exists(),
+            "sizes": InventorySizeSerializer(sizes, many=True).data,
         })
 
 
-class InventarioViewSet(viewsets.ModelViewSet):
-    queryset = Inventario.objects.select_related("tenis", "tenis__marca")
-    serializer_class = InventarioSerializer
-    permission_classes = [permissions.IsAdminUser]
-    filterset_class = InventarioFilter
-    search_fields = ["tenis__nombre", "tenis__sku"]
-    ordering_fields = ["cantidad", "talla", "tenis__nombre"]
+# ====================================================================== Inventory
 
-    @action(detail=False, methods=["get"], url_path="bajo-stock")
-    def bajo_stock(self, request):
-        qs = self.filter_queryset(self.get_queryset().filter(cantidad__lte=F("stock_minimo")))
+class InventoryViewSet(viewsets.ModelViewSet):
+    """Stock per size. Admins only. The quantity is not edited directly: it changes by
+    registering movements."""
+    queryset = Inventory.objects.select_related("sneaker", "sneaker__brand")
+    serializer_class = InventorySerializer
+    permission_classes = [permissions.IsAdminUser]
+    filterset_class = InventoryFilter
+    search_fields = ["sneaker__name", "sneaker__sku"]
+    ordering_fields = ["quantity", "size", "sneaker__name"]
+
+    @action(detail=False, methods=["get"], url_path="low-stock")
+    def low_stock(self, request):
+        qs = self.filter_queryset(self.get_queryset().filter(quantity__lte=F("min_stock")))
         page = self.paginate_queryset(qs)
         return self.get_paginated_response(self.get_serializer(page, many=True).data)
 
     @action(detail=False, methods=["get"])
-    def resumen(self, request):
-        datos = Inventario.objects.aggregate(pares=Sum("cantidad"), registros=Count("id"))
+    def summary(self, request):
+        data = Inventory.objects.aggregate(pairs=Sum("quantity"), records=Count("id"))
         return Response({
-            "modelos": Tenis.objects.count(),
-            "tallas_registradas": datos["registros"],
-            "pares_en_inventario": datos["pares"] or 0,
-            "tallas_bajo_stock": Inventario.objects.filter(
-                cantidad__lte=F("stock_minimo")).count(),
-            "tallas_agotadas": Inventario.objects.filter(cantidad=0).count(),
+            "models": Sneaker.objects.count(),
+            "registered_sizes": data["records"],
+            "pairs_in_stock": data["pairs"] or 0,
+            "low_stock_sizes": Inventory.objects.filter(quantity__lte=F("min_stock")).count(),
+            "out_of_stock_sizes": Inventory.objects.filter(quantity=0).count(),
         })
 
 
-class MovimientoViewSet(mixins.CreateModelMixin, mixins.ListModelMixin,
-                        mixins.RetrieveModelMixin, viewsets.GenericViewSet):
-    queryset = MovimientoInventario.objects.select_related(
-        "inventario__tenis__marca", "usuario")
-    serializer_class = MovimientoSerializer
+class MovementViewSet(mixins.CreateModelMixin, mixins.ListModelMixin,
+                      mixins.RetrieveModelMixin, viewsets.GenericViewSet):
+    """Stock in, stock out and adjustments. They can be created and read, but never edited
+    or deleted: this is the inventory history."""
+    queryset = InventoryMovement.objects.select_related("inventory__sneaker__brand", "user")
+    serializer_class = MovementSerializer
     permission_classes = [permissions.IsAdminUser]
-    filterset_fields = ["tipo", "inventario", "inventario__tenis", "usuario"]
-    search_fields = ["motivo", "inventario__tenis__nombre", "inventario__tenis__sku"]
-    ordering_fields = ["fecha", "cantidad"]
+    filterset_fields = ["type", "inventory", "inventory__sneaker", "user"]
+    search_fields = ["reason", "inventory__sneaker__name", "inventory__sneaker__sku"]
+    ordering_fields = ["date", "quantity"]
 
+
+# ====================================================================== Users
 
 class CustomAuthToken(ObtainAuthToken):
+    """POST username + password -> token."""
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "login"
 
@@ -223,15 +245,15 @@ class RegisterView(generics.CreateAPIView):
     serializer_class = RegisterSerializer
     permission_classes = [permissions.AllowAny]
     throttle_classes = [ScopedRateThrottle]
-    throttle_scope = "registro"
+    throttle_scope = "register"
 
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
         return Response({
-            "message": f"Usuario {user.username} registrado correctamente. "
-                       "Inicia sesión en /api/api-token-auth/ para obtener tu token.",
+            "message": f"User {user.username} registered successfully. "
+                       "Log in at /api/api-token-auth/ to get your token.",
         }, status=status.HTTP_201_CREATED)
 
 
